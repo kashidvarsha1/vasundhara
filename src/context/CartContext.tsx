@@ -23,8 +23,8 @@ type CartContextType = {
   subtotal: number;
   isLoaded: boolean;
   addToCart: (product: Product, quantity?: number) => void;
-  removeFromCart: (productId: number) => void;
-  updateQuantity: (productId: number, quantity: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateQuantity: (productId: string, quantity: number) => void;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -50,7 +50,7 @@ function validateCart(
 
     if (
       !savedProduct ||
-      typeof savedProduct.id !== "number" ||
+      typeof savedProduct.id !== "string" ||
       typeof savedQuantity !== "number" ||
       !Number.isFinite(savedQuantity)
     ) {
@@ -185,14 +185,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   // Remove product from cart.
-  const removeFromCart = (productId: number) => {
+  const removeFromCart = (productId: string) => {
     setCartItems((currentItems) =>
       currentItems.filter((item) => item.product.id !== productId)
     );
   };
 
   // Update quantity without exceeding current stock.
-  const updateQuantity = (productId: number, quantity: number) => {
+  const updateQuantity = (productId: string, quantity: number) => {
     if (!Number.isFinite(quantity) || quantity < 1) return;
 
     const currentProduct = products.find(

@@ -40,7 +40,7 @@ export default function AdminProductsPage() {
 
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
 
   const filteredProducts = useMemo(() => {
@@ -169,7 +169,7 @@ export default function AdminProductsPage() {
     closeForm();
   }
 
-  function handleDeleteProduct(id: number) {
+  function handleDeleteProduct(id: string) {
     const confirmed = window.confirm(
       "Are you sure you want to delete this product?"
     );
@@ -179,7 +179,7 @@ export default function AdminProductsPage() {
     }
   }
 
-  function handleStockUpdate(productId: number, value: string) {
+  function handleStockUpdate(productId: string, value: string) {
     if (value.trim() === "") return;
 
     const stock = Number(value);
@@ -586,10 +586,10 @@ export default function AdminProductsPage() {
         </div>
 
         {/* Demo Notice */}
-        <p className="mt-5 text-center text-[10px] leading-6 text-[#292820]/50 sm:mt-6 sm:text-xs">
-          Portfolio demo: product and inventory changes are shared across
-          connected pages and saved in this browser&apos;s local storage.
-          Database storage and admin security will be connected later.
+       <p className="mt-5 text-center text-[10px] leading-6 text-[#292820]/50 sm:mt-6 sm:text-xs"> 
+          Portfolio demo: product and inventory changes are temporary
+          and stored in memory only. Changes reset when the page is
+          refreshed or the session ends.
         </p>
       </div>
     </main>

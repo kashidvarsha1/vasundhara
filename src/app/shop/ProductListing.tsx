@@ -49,13 +49,13 @@ function ProductListingContent() {
 
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  // Sync filters whenever URL parameters change
+  // Sync filters whenever URL parameters change.
   useEffect(() => {
     setSelectedCategory(validCategory);
     setSortBy(validSort);
   }, [validCategory, validSort]);
 
-  // Filter products using shared inventory data
+  // Filter products using shared inventory data.
   const filteredProducts = products.filter((product) => {
     const matchesCategory =
       selectedCategory === "all" ||
@@ -74,11 +74,11 @@ function ProductListingContent() {
     return matchesCategory && matchesPrice && matchesSearch;
   });
 
-  // Sort products
+  // Sort products using string-based IDs.
   const sortedProducts = [...filteredProducts].sort((a, b) => {
     switch (sortBy) {
       case "newest":
-        return b.id - a.id;
+        return b.id.localeCompare(a.id);
 
       case "low-high":
         return a.price - b.price;
@@ -93,11 +93,11 @@ function ProductListingContent() {
         return b.name.localeCompare(a.name);
 
       default:
-        return a.id - b.id;
+        return a.id.localeCompare(b.id);
     }
   });
 
-  // Clear all filters
+  // Clear all filters.
   const clearFilters = () => {
     setSearchQuery("");
     setMaxPrice(15000);

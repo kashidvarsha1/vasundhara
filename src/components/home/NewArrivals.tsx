@@ -11,11 +11,10 @@ export default function NewArrivals() {
   const { products, isLoaded } = useInventory();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  // Demo logic: higher ID represents newer inventory.
-  // Actual arrival dates can be added with backend integration.
+  // Temporary sorting for string-based product IDs.
   const newArrivals = [...products]
     .filter((product) => product.stock > 0)
-    .sort((a, b) => b.id - a.id)
+    .sort((a, b) => b.id.localeCompare(a.id))
     .slice(0, 4);
 
   const gridClassName =

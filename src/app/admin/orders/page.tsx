@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 type OrderStatus =
   | "Pending"
@@ -67,8 +67,6 @@ const statuses: OrderStatus[] = [
   "Cancelled",
 ];
 
-const STORAGE_KEY = "vasundhara_demo_orders";
-
 function formatCurrency(amount: number) {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
@@ -77,37 +75,6 @@ export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>(initialOrders);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  // Load saved demo orders
-  useEffect(() => {
-    try {
-      const savedOrders = localStorage.getItem(STORAGE_KEY);
-
-      if (savedOrders) {
-        const parsedOrders: unknown = JSON.parse(savedOrders);
-
-        if (Array.isArray(parsedOrders)) {
-          setOrders(parsedOrders as Order[]);
-        }
-      }
-    } catch (error) {
-      console.error("Unable to load orders:", error);
-    } finally {
-      setIsLoaded(true);
-    }
-  }, []);
-
-  // Save order changes
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
-    } catch (error) {
-      console.error("Unable to save orders:", error);
-    }
-  }, [orders, isLoaded]);
 
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -192,14 +159,6 @@ export default function AdminOrdersPage() {
       value: formatCurrency(totalRevenue),
     },
   ];
-
-  if (!isLoaded) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F2E9] text-sm text-[#542B31]">
-        Loading orders...
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#F7F2E9] px-5 py-10 text-[#292820] md:px-10 lg:px-14">
@@ -373,8 +332,8 @@ export default function AdminOrdersPage() {
         {/* Demo Notice */}
         <p className="mt-6 text-center text-xs leading-6 text-[#292820]/50">
           Portfolio demonstration — all orders and customer details
-          are fictional. Status updates are saved in this browser only.
-          No real payments or deliveries are connected.
+          are fictional. Status updates are temporary and reset after
+          refreshing the page. No real payments or deliveries are connected.
         </p>
       </div>
     </main>

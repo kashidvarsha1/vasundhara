@@ -1,6 +1,6 @@
 
 export type Product = {
-  id: number;
+  id: string;
   slug: string;
   name: string;
   category: string;
@@ -16,7 +16,7 @@ export type Product = {
 
 export const products: Product[] = [
   {
-    id: 1,
+    id: "demo-1",
     slug: "royal-banarasi-silk",
     name: "Royal Banarasi Silk",
     category: "banarasi",
@@ -32,7 +32,7 @@ export const products: Product[] = [
     care: "Dry clean recommended — sample care information.",
   },
   {
-    id: 2,
+    id: "demo-2",
     slug: "paithani-heritage",
     name: "Paithani Heritage",
     category: "paithani",
@@ -48,7 +48,7 @@ export const products: Product[] = [
     care: "Dry clean recommended — sample care information.",
   },
   {
-    id: 3,
+    id: "demo-3",
     slug: "soft-bloom-organza",
     name: "Soft Bloom Organza",
     category: "organza",
@@ -64,7 +64,7 @@ export const products: Product[] = [
     care: "Handle gently. Follow the garment label — sample care information.",
   },
   {
-    id: 4,
+    id: "demo-4",
     slug: "earth-and-elegance",
     name: "Earth & Elegance",
     category: "handloom",

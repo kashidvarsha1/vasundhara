@@ -9,63 +9,142 @@ import {
   type ReactNode,
 } from "react";
 
-import { products as initialProducts } from "@/data/products";
 import type { Product } from "@/data/products";
+import { products as sampleProducts } from "@/data/products";
+import {
+  GUEST_EMAIL,
+} from "@/lib/supabase/admin";
+import { supabase } from "@/lib/supabase/client";
 
 type InventoryContextType = {
   products: Product[];
   isLoaded: boolean;
-  updateStock: (productId: number, stock: number) => void;
+  error: string | null;
+  updateStock: (productId: string, stock: number) => void;
   addProduct: (product: Omit<Product, "id">) => void;
   updateProduct: (product: Product) => void;
-  deleteProduct: (productId: number) => void;
+  deleteProduct: (productId: string) => void;
 };
 
-const InventoryContext = createContext<InventoryContextType | undefined>(
-  undefined
-);
+const InventoryContext = createContext<
+  InventoryContextType | undefined
+>(undefined);
 
-const STORAGE_KEY = "vasundhara_inventory";
-
-export function InventoryProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+export function InventoryProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Load saved inventory from localStorage.
   useEffect(() => {
-    try {
-      const savedInventory = localStorage.getItem(STORAGE_KEY);
+    let mounted = true;
 
-      if (savedInventory) {
-        const parsedInventory: unknown = JSON.parse(savedInventory);
+    async function loadProducts(email: string | null) {
+      if (!mounted) return;
 
-        if (Array.isArray(parsedInventory)) {
-          setProducts(parsedInventory as Product[]);
-        }
+      setIsLoaded(false);
+      setError(null);
+
+      // Guest gets temporary sample data only.
+      if (email?.toLowerCase() === GUEST_EMAIL.toLowerCase()) {
+        setProducts(
+          sampleProducts.map((product) => ({ ...product }))
+        );
+        setIsLoaded(true);
+        return;
       }
-    } catch (error) {
-      console.error("Unable to load inventory:", error);
-    } finally {
-      setIsLoaded(true);
+
+      // Owner and public visitors load active products.
+      try {
+        const { data, error: fetchError } = await supabase
+          .from("products")
+          .select(`
+            id,
+            slug,
+            name,
+            price,
+            stock,
+            low_stock_threshold,
+            image_url,
+            description,
+            fabric,
+            care,
+            categories (
+              name,
+              slug
+            )
+          `)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false });
+
+        if (fetchError) throw fetchError;
+
+        const mappedProducts: Product[] = (data ?? []).map(
+          (item) => {
+            const category = Array.isArray(item.categories)
+              ? item.categories[0]
+              : item.categories;
+
+            return {
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              category: category?.slug ?? "",
+              categoryName: category?.name?.toUpperCase() ?? "",
+              price: Number(item.price),
+              stock: item.stock,
+              lowStockThreshold: item.low_stock_threshold,
+              image: item.image_url,
+              description: item.description ?? "",
+              fabric: item.fabric ?? "",
+              care: item.care ?? "",
+            };
+          }
+        );
+
+        if (mounted) setProducts(mappedProducts);
+      } catch (err) {
+        console.error("Unable to fetch products:", err);
+
+        if (mounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load products."
+          );
+        }
+      } finally {
+        if (mounted) setIsLoaded(true);
+      }
     }
+
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (error) {
+        console.error("Unable to identify current user:", error);
+      }
+
+      void loadProducts(data.user?.email ?? null);
+    });
+
+    const { data: authListener } =
+      supabase.auth.onAuthStateChange((_event, session) => {
+        void loadProducts(session?.user?.email ?? null);
+      });
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
-  // Save inventory whenever it changes.
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-    } catch (error) {
-      console.error("Unable to save inventory:", error);
-    }
-  }, [products, isLoaded]);
-
-  function updateStock(productId: number, stock: number) {
+  function updateStock(productId: string, stock: number) {
     if (!Number.isInteger(stock) || stock < 0) return;
 
-    setProducts((currentProducts) =>
-      currentProducts.map((product) =>
+    setProducts((current) =>
+      current.map((product) =>
         product.id === productId ? { ...product, stock } : product
       )
     );
@@ -74,23 +153,25 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
   function addProduct(product: Omit<Product, "id">) {
     const newProduct: Product = {
       ...product,
-      id: Date.now(),
+      id: crypto.randomUUID(),
     };
 
-    setProducts((currentProducts) => [...currentProducts, newProduct]);
+    setProducts((current) => [...current, newProduct]);
   }
 
   function updateProduct(updatedProduct: Product) {
-    setProducts((currentProducts) =>
-      currentProducts.map((product) =>
-        product.id === updatedProduct.id ? updatedProduct : product
+    setProducts((current) =>
+      current.map((product) =>
+        product.id === updatedProduct.id
+          ? updatedProduct
+          : product
       )
     );
   }
 
-  function deleteProduct(productId: number) {
-    setProducts((currentProducts) =>
-      currentProducts.filter((product) => product.id !== productId)
+  function deleteProduct(productId: string) {
+    setProducts((current) =>
+      current.filter((product) => product.id !== productId)
     );
   }
 
@@ -99,6 +180,7 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
       value={{
         products,
         isLoaded,
+        error,
         updateStock,
         addProduct,
         updateProduct,
@@ -114,7 +196,9 @@ export function useInventory() {
   const context = useContext(InventoryContext);
 
   if (!context) {
-    throw new Error("useInventory must be used inside InventoryProvider");
+    throw new Error(
+      "useInventory must be used inside InventoryProvider"
+    );
   }
 
   return context;

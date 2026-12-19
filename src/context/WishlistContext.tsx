@@ -16,7 +16,7 @@ type WishlistContextType = {
   wishlistCount: number;
   isLoaded: boolean;
   toggleWishlist: (product: Product) => void;
-  isWishlisted: (productId: number) => boolean;
+  isWishlisted: (productId: string) => boolean;
 };
 
 const WishlistContext = createContext<WishlistContextType | undefined>(
@@ -36,7 +36,18 @@ export function WishlistProvider({
       const savedWishlist = localStorage.getItem("vasundhara-wishlist");
 
       if (savedWishlist) {
-        setWishlistItems(JSON.parse(savedWishlist));
+        const parsedWishlist: unknown = JSON.parse(savedWishlist);
+
+        if (Array.isArray(parsedWishlist)) {
+          setWishlistItems(
+            parsedWishlist.filter(
+              (item): item is Product =>
+                item !== null &&
+                typeof item === "object" &&
+                typeof item.id === "string"
+            )
+          );
+        }
       }
     } catch {
       localStorage.removeItem("vasundhara-wishlist");
@@ -70,7 +81,7 @@ export function WishlistProvider({
     });
   };
 
-  const isWishlisted = (productId: number) => {
+  const isWishlisted = (productId: string) => {
     return wishlistItems.some((item) => item.id === productId);
   };
 
