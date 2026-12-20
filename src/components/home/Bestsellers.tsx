@@ -7,34 +7,20 @@ import { useInventory } from "@/context/InventoryContext";
 import ShopNowButton from "@/components/ui/ShopNowButton";
 import StockBadge from "@/components/ui/StockBadge";
 
-const categoryImages: Record<string, string> = {
-  banarasi:
-    "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797683086/banrasi_bestsellers_ajvirp.jpg",
-
-  paithani:
-    "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797683133/paithani_bestsellers_f56ywq.jpg",
-
-  organza:
-    "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797683116/organza_bestsellers_cfho73.jpg",
-
-  handloom:
-    "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797683095/olivo_sikl_bestsellers_onnydc.jpg",
-};
-
 export default function Bestsellers() {
   const { products, isLoaded } = useInventory();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  const bestsellers = products
-    .filter((product) => product.stock > 0)
+  const featuredProducts = products
+    .filter((product) => product.isActive && product.stock > 0)
     .slice(0, 4);
 
   const gridClassName =
-    bestsellers.length === 1
+    featuredProducts.length === 1
       ? "mx-auto grid max-w-[420px] grid-cols-1"
-      : bestsellers.length === 2
+      : featuredProducts.length === 2
         ? "grid grid-cols-2"
-        : bestsellers.length === 3
+        : featuredProducts.length === 3
           ? "grid grid-cols-2 md:grid-cols-3"
           : "grid grid-cols-2 md:grid-cols-4";
 
@@ -70,7 +56,7 @@ export default function Bestsellers() {
 
           <Link
             href="/shop"
-            className="inline-flex w-fit items-center gap-2 text-[10px] tracking-[0.18em] text-[#542B31] underline underline-offset-8 transition-colors hover:text-[#B89A65]"
+            className="inline-flex w-fit items-center gap-2 text-[10px] tracking-[0.18em] text-[#542B31] underline underline-offset-8 transition-colors hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
           >
             EXPLORE ALL PIECES
             <span aria-hidden="true">→</span>
@@ -78,13 +64,12 @@ export default function Bestsellers() {
         </div>
 
         {/* Product Grid */}
-        {bestsellers.length > 0 ? (
-          <div className={`${gridClassName} gap-x-3 gap-y-8 sm:gap-x-5 md:gap-6`}>
-            {bestsellers.map((product) => {
+        {featuredProducts.length > 0 ? (
+          <div
+            className={`${gridClassName} gap-x-3 gap-y-8 sm:gap-x-5 md:gap-6`}
+          >
+            {featuredProducts.map((product) => {
               const wishlisted = isWishlisted(product.id);
-
-              const displayImage =
-                categoryImages[product.category] || product.image;
 
               const imagePosition =
                 product.category === "paithani"
@@ -105,7 +90,7 @@ export default function Bestsellers() {
                         aria-label={product.name}
                         className="absolute inset-0 bg-cover transition-transform duration-1000 ease-out group-hover:scale-[1.05]"
                         style={{
-                          backgroundImage: `url("${displayImage}")`,
+                          backgroundImage: `url("${product.image}")`,
                           backgroundPosition: imagePosition,
                         }}
                       />
@@ -129,7 +114,7 @@ export default function Bestsellers() {
                           : `Add ${product.name} to wishlist`
                       }
                       aria-pressed={wishlisted}
-                      className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F2E9]/95 text-xl text-[#542B31] transition-all duration-300 hover:scale-110 sm:right-3 sm:top-3"
+                      className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F2E9]/95 text-xl text-[#542B31] transition-all duration-300 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65] sm:right-3 sm:top-3"
                     >
                       {wishlisted ? "♥" : "♡"}
                     </button>

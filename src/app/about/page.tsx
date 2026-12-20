@@ -1,4 +1,7 @@
 
+"use client";
+
+import { useState } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import Image from "next/image";
@@ -24,6 +27,38 @@ const philosophy = [
       "Celebrating sarees as versatile expressions of personal style, for everyday moments and special occasions.",
   },
 ];
+
+function BrandStoryImage() {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <div className="relative min-h-[380px] overflow-hidden bg-[#D8CFC1] sm:min-h-[480px] md:min-h-[650px]">
+      {!imageFailed ? (
+        <Image
+          src="https://naarangicrafts.store/cdn/shop/files/naarangi_hero_saree.jpg?v=1775494305&width=3840"
+          alt="Traditional Indian saree displayed in an elegant setting"
+          fill
+          unoptimized
+          priority
+          className="object-cover object-center"
+          sizes="(max-width: 768px) 100vw, 50vw"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center bg-[#E9E1D5]"
+        >
+          <span className="font-serif text-3xl tracking-[0.2em] text-[#542B31]/60">
+            VASUNDHARA
+          </span>
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#292820]/15 to-transparent" />
+    </div>
+  );
+}
 
 export default function AboutPage() {
   return (
@@ -61,19 +96,7 @@ export default function AboutPage() {
       {/* Brand Story */}
       <section className="grid bg-[#E9E1D5] md:grid-cols-2">
         {/* Image */}
-        <div className="relative min-h-[380px] overflow-hidden sm:min-h-[480px] md:min-h-[650px]">
-          <Image
-            src="https://naarangicrafts.store/cdn/shop/files/naarangi_hero_saree.jpg?v=1775494305&width=3840"
-            alt="Traditional Indian saree displayed in an elegant setting"
-            fill
-            unoptimized
-            priority
-            className="object-cover object-center"
-            sizes="(max-width: 768px) 100vw, 50vw"
-          />
-
-          <div className="absolute inset-0 bg-gradient-to-t from-[#292820]/15 to-transparent" />
-        </div>
+        <BrandStoryImage />
 
         {/* Story */}
         <div className="flex flex-col justify-center px-7 py-16 sm:px-12 sm:py-20 md:px-14 lg:px-20 xl:px-24">

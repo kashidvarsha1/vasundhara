@@ -3,8 +3,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -25,12 +27,15 @@ const WishlistContext = createContext<WishlistContextType | undefined>(
   undefined
 );
 
+const WISHLIST_STORAGE_KEY = "vasundhara-wishlist";
+
 function validateWishlist(
   savedItems: unknown,
   currentProducts: Product[]
 ): Product[] {
   if (!Array.isArray(savedItems)) return [];
 
+  const validIds = new Set<string>();
   const validItems: Product[] = [];
 
   savedItems.forEach((item) => {
@@ -43,14 +48,14 @@ function validateWishlist(
       return;
     }
 
+    if (validIds.has(item.id)) return;
+
     const currentProduct = currentProducts.find(
       (product) => product.id === item.id
     );
 
-    if (
-      currentProduct &&
-      !validItems.some((product) => product.id === currentProduct.id)
-    ) {
+    if (currentProduct) {
+      validIds.add(currentProduct.id);
       validItems.push(currentProduct);
     }
   });
@@ -70,7 +75,7 @@ export function WishlistProvider({
 
   const hasInitialized = useRef(false);
 
-  // Load wishlist after inventory has loaded.
+  // Restore wishlist after inventory is ready.
   useEffect(() => {
     if (!inventoryLoaded || hasInitialized.current) return;
 
@@ -78,7 +83,7 @@ export function WishlistProvider({
 
     try {
       const savedWishlist = localStorage.getItem(
-        "vasundhara-wishlist"
+        WISHLIST_STORAGE_KEY
       );
 
       if (savedWishlist) {
@@ -92,7 +97,7 @@ export function WishlistProvider({
       console.error("Unable to load wishlist:", error);
 
       try {
-        localStorage.removeItem("vasundhara-wishlist");
+        localStorage.removeItem(WISHLIST_STORAGE_KEY);
       } catch (storageError) {
         console.error("Unable to clear saved wishlist:", storageError);
       }
@@ -103,12 +108,15 @@ export function WishlistProvider({
     }
   }, [inventoryLoaded, products]);
 
-  // Keep wishlist details synchronized with latest inventory.
+  // Synchronize wishlist with latest inventory.
   useEffect(() => {
     if (!inventoryLoaded || !isLoaded) return;
 
     setWishlistItems((currentItems) => {
-      const updatedItems = validateWishlist(currentItems, products);
+      const updatedItems = validateWishlist(
+        currentItems,
+        products
+      );
 
       const hasChanged =
         updatedItems.length !== currentItems.length ||
@@ -120,13 +128,13 @@ export function WishlistProvider({
     });
   }, [products, inventoryLoaded, isLoaded]);
 
-  // Save wishlist whenever it changes.
+  // Persist wishlist changes.
   useEffect(() => {
     if (!isLoaded) return;
 
     try {
       localStorage.setItem(
-        "vasundhara-wishlist",
+        WISHLIST_STORAGE_KEY,
         JSON.stringify(wishlistItems)
       );
     } catch (error) {
@@ -134,48 +142,65 @@ export function WishlistProvider({
     }
   }, [wishlistItems, isLoaded]);
 
-  // Add or remove a product from wishlist.
-  const toggleWishlist = (product: Product) => {
-    if (!isLoaded) return;
+  // Add or remove a product.
+  const toggleWishlist = useCallback(
+    (product: Product) => {
+      if (!inventoryLoaded || !isLoaded) return;
 
-    const currentProduct = products.find(
-      (item) => item.id === product.id
-    );
-
-    if (!currentProduct) return;
-
-    setWishlistItems((currentItems) => {
-      const exists = currentItems.some(
-        (item) => item.id === currentProduct.id
+      const currentProduct = products.find(
+        (item) => item.id === product.id
       );
 
-      if (exists) {
-        return currentItems.filter(
-          (item) => item.id !== currentProduct.id
+      if (!currentProduct) return;
+
+      setWishlistItems((currentItems) => {
+        const exists = currentItems.some(
+          (item) => item.id === currentProduct.id
         );
-      }
 
-      return [...currentItems, currentProduct];
-    });
-  };
+        if (exists) {
+          return currentItems.filter(
+            (item) => item.id !== currentProduct.id
+          );
+        }
 
-  // Check whether a product is in wishlist.
-  const isWishlisted = (productId: string) => {
-    return wishlistItems.some(
-      (item) => item.id === productId
-    );
-  };
+        return [...currentItems, currentProduct];
+      });
+    },
+    [products, inventoryLoaded, isLoaded]
+  );
+
+  // Check whether product is wishlisted.
+  const isWishlisted = useCallback(
+    (productId: string) => {
+      return wishlistItems.some(
+        (item) => item.id === productId
+      );
+    },
+    [wishlistItems]
+  );
+
+  const wishlistCount = wishlistItems.length;
+
+  const contextValue = useMemo(
+    () => ({
+      wishlistItems,
+      wishlistCount,
+      isLoaded,
+      toggleWishlist,
+      isWishlisted,
+    }),
+    [
+      wishlistItems,
+      wishlistCount,
+      isLoaded,
+      toggleWishlist,
+      isWishlisted,
+    ]
+  );
 
   return (
-    <WishlistContext.Provider
-      value={{
-        wishlistItems,
-        wishlistCount: wishlistItems.length,
-        isLoaded,
-        toggleWishlist,
-        isWishlisted,
-      }}
-    >
+    <WishlistContext.Provider value={contextValue}>
       {children}
     </WishlistContext.Provider>
   );

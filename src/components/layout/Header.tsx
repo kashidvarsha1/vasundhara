@@ -1,35 +1,70 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 
 const navigation = [
-  { label: "New Arrivals", href: "/shop?sort=newest", number: "01" },
-  { label: "Banarasi", href: "/shop?category=banarasi", number: "02" },
-  { label: "Paithani", href: "/shop?category=paithani", number: "03" },
-  { label: "Organza", href: "/shop?category=organza", number: "04" },
-  { label: "Handloom", href: "/shop?category=handloom", number: "05" },
+  { label: "Shop All", href: "/shop", number: "01" },
+  { label: "New Arrivals", href: "/shop?sort=newest", number: "02" },
+  { label: "Bestsellers", href: "/shop?sort=bestsellers", number: "03" },
 ];
+
+const collections = [
+  { label: "Banarasi", href: "/shop?category=banarasi" },
+  { label: "Paithani", href: "/shop?category=paithani" },
+  { label: "Organza", href: "/shop?category=organza" },
+  { label: "Handloom", href: "/shop?category=handloom" },
+];
+
+const occasions = [
+  { label: "Wedding", href: "/shop?occasion=wedding" },
+  { label: "Festive", href: "/shop?occasion=festive" },
+  { label: "Party & Celebration", href: "/shop?occasion=party" },
+  { label: "Everyday Elegance", href: "/shop?occasion=everyday" },
+];
+
+type DropdownName = "collections" | "occasions" | null;
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerVisible, setHeaderVisible] = useState(true);
   const [isHeroArea, setIsHeroArea] = useState(true);
+  const [mobileDropdown, setMobileDropdown] =
+    useState<DropdownName>(null);
+  const [desktopDropdown, setDesktopDropdown] =
+    useState<DropdownName>(null);
 
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isTransparent = isHome && isHeroArea;
 
+  const desktopNavRef = useRef<HTMLElement>(null);
+
   const { cartCount, isLoaded: cartLoaded } = useCart();
   const { wishlistCount, isLoaded: wishlistLoaded } = useWishlist();
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setMobileDropdown(null);
+  };
 
-  // Smart Header: transparent over hero, solid after hero.
+  const closeDesktopDropdown = () => {
+    setDesktopDropdown(null);
+  };
+
+  const toggleDesktopDropdown = (name: Exclude<DropdownName, null>) => {
+    setDesktopDropdown((current) => (current === name ? null : name));
+  };
+
+  const toggleMobileDropdown = (name: Exclude<DropdownName, null>) => {
+    setMobileDropdown((current) => (current === name ? null : name));
+  };
+
+  // Smart header: transparent over the homepage hero.
   // Hide while scrolling down and reveal while scrolling up.
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -42,7 +77,7 @@ export default function Header() {
 
       const scrollDifference = currentScrollY - lastScrollY;
 
-      if (menuOpen) {
+      if (menuOpen || desktopDropdown) {
         setHeaderVisible(true);
         lastScrollY = currentScrollY;
         return;
@@ -54,9 +89,7 @@ export default function Header() {
         return;
       }
 
-      if (Math.abs(scrollDifference) < 6) {
-        return;
-      }
+      if (Math.abs(scrollDifference) < 6) return;
 
       if (scrollDifference > 0 && currentScrollY > 120) {
         setHeaderVisible(false);
@@ -71,20 +104,36 @@ export default function Header() {
 
     updateHeader();
 
-    window.addEventListener("scroll", updateHeader, { passive: true });
+    window.addEventListener("scroll", updateHeader, {
+      passive: true,
+    });
+
     window.addEventListener("resize", updateHeader);
 
     return () => {
       window.removeEventListener("scroll", updateHeader);
       window.removeEventListener("resize", updateHeader);
     };
-  }, [menuOpen, pathname]);
+  }, [menuOpen, desktopDropdown, pathname]);
 
-  // Close menu with Escape key
+  // Lock background scrolling while mobile navigation is open.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
+  // Close menus with Escape.
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         closeMenu();
+        closeDesktopDropdown();
       }
     };
 
@@ -95,12 +144,65 @@ export default function Header() {
     };
   }, []);
 
-  // Reset header after route change
+  // Close desktop dropdown when clicking outside navigation.
+  useEffect(() => {
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (
+        desktopNavRef.current &&
+        !desktopNavRef.current.contains(event.target as Node)
+      ) {
+        setDesktopDropdown(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+    };
+  }, []);
+
+  // Reset navigation after route changes.
   useEffect(() => {
     setMenuOpen(false);
+    setMobileDropdown(null);
+    setDesktopDropdown(null);
     setHeaderVisible(true);
-    setIsHeroArea(true);
+    setIsHeroArea(window.scrollY < window.innerHeight - 80);
   }, [pathname]);
+
+  const headerTextColor = isTransparent
+    ? "text-white"
+    : "text-[#292820]";
+
+  const dropdownLinkClass =
+    "block px-5 py-3 text-[10px] font-medium tracking-[0.14em] text-[#542B31] transition-colors duration-200 hover:bg-[#E9E1D5] hover:pl-6 hover:text-[#542B31] focus-visible:bg-[#E9E1D5] focus-visible:outline-none";
+
+  const mobileSubmenuLinkClass =
+    "block border-b border-[#B89A65]/20 py-3 font-serif text-[19px] text-[#542B31] transition-colors duration-200 hover:bg-[#E9E1D5] hover:text-[#542B31] focus-visible:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89A65] last:border-b-0";
+
+  const chevronClass =
+    "h-2 w-2 rotate-45 border-b border-r border-current transition-transform duration-300";
+
+  const isActivePath = (href: string) => {
+    if (href === "/about") return pathname === "/about";
+    if (href === "/shop") return pathname === "/shop";
+    return false;
+  };
+
+  const desktopLinkClass = (href: string) =>
+    `group relative flex h-[48px] items-center whitespace-nowrap text-[9px] font-medium tracking-[0.15em] transition-colors duration-300 xl:text-[10px] xl:tracking-[0.18em] ${
+      isTransparent
+        ? "text-white/90 hover:text-[#E5CEAA]"
+        : "text-[#292820]/80 hover:text-[#542B31]"
+    }`;
+
+  const desktopUnderlineClass = (href: string) =>
+    `absolute bottom-0 left-0 h-px transition-all duration-300 ${
+      isActivePath(href) ? "w-full" : "w-0 group-hover:w-full"
+    } ${
+      isTransparent ? "bg-[#E5CEAA]" : "bg-[#542B31]"
+    }`;
 
   return (
     <header
@@ -122,9 +224,11 @@ export default function Header() {
       >
         <span>AN EXPRESSION OF INDIAN CRAFTSMANSHIP</span>
         <span className="mx-2 text-[#B89A65]">✳</span>
+
         <span className="hidden sm:inline">
           COMPLIMENTARY SHIPPING ABOVE ₹2,999
         </span>
+
         <span className="sm:hidden">
           FREE SHIPPING ABOVE ₹2,999
         </span>
@@ -145,13 +249,15 @@ export default function Header() {
             onClick={() => {
               setMenuOpen((previous) => !previous);
               setHeaderVisible(true);
+              setMobileDropdown(null);
+              setDesktopDropdown(null);
             }}
             aria-label={
               menuOpen ? "Close navigation menu" : "Open navigation menu"
             }
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
-            className={`group flex h-11 items-center gap-2 transition-colors hover:text-[#B89A65] lg:hidden ${
+            className={`group flex h-11 items-center gap-2 transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] lg:hidden ${
               isTransparent ? "text-white" : "text-[#542B31]"
             }`}
           >
@@ -163,6 +269,7 @@ export default function Header() {
                     : "w-[21px]"
                 }`}
               />
+
               <span
                 className={`h-px bg-current transition-all duration-300 ${
                   menuOpen
@@ -180,9 +287,8 @@ export default function Header() {
           {/* Desktop Search */}
           <Link
             href="/search"
-            className={`hidden items-center gap-2 text-[9px] font-medium tracking-[0.18em] transition-colors hover:text-[#B89A65] lg:flex ${
-              isTransparent ? "text-white" : "text-[#292820]"
-            }`}
+            aria-label="Search products"
+            className={`hidden items-center gap-2 text-[9px] font-medium tracking-[0.18em] transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] lg:flex ${headerTextColor}`}
           >
             <svg
               width="15"
@@ -203,7 +309,10 @@ export default function Header() {
         {/* Center: Brand Identity */}
         <Link
           href="/"
-          onClick={closeMenu}
+          onClick={() => {
+            closeMenu();
+            closeDesktopDropdown();
+          }}
           aria-label="VASUNDHARA home"
           className={`group flex min-w-0 flex-col items-center justify-center text-center ${
             isTransparent ? "text-white" : "text-[#542B31]"
@@ -214,7 +323,7 @@ export default function Header() {
           </span>
 
           <span
-            className={`mt-[7px] whitespace-nowrap text-[6px] font-medium tracking-[0.17em] sm:mt-[10px] sm:text-[8px] sm:tracking-[0.30em] ${
+            className={`mt-[7px] whitespace-nowrap text-[6px] font-medium tracking-[0.17em] sm:mt-[10px] sm:text-[8px] sm:tracking-[0.30em] max-[360px]:hidden ${
               isTransparent ? "text-[#E5CEAA]" : "text-[#8D7049]"
             }`}
           >
@@ -227,9 +336,7 @@ export default function Header() {
           <Link
             href="/account"
             aria-label="My account"
-            className={`hidden text-[9px] font-medium tracking-[0.16em] transition-colors hover:text-[#B89A65] lg:block ${
-              isTransparent ? "text-white" : "text-[#292820]"
-            }`}
+            className={`hidden text-[9px] font-medium tracking-[0.16em] transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] lg:block ${headerTextColor}`}
           >
             ACCOUNT
           </Link>
@@ -237,8 +344,10 @@ export default function Header() {
           {/* Wishlist */}
           <Link
             href="/wishlist"
-            aria-label={`Wishlist with ${wishlistLoaded ? wishlistCount : 0} items`}
-            className={`group flex items-center gap-1 transition-colors hover:text-[#B89A65] ${
+            aria-label={`Wishlist with ${
+              wishlistLoaded ? wishlistCount : 0
+            } items`}
+            className={`group flex items-center gap-1 transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] ${
               isTransparent ? "text-white" : "text-[#542B31]"
             }`}
           >
@@ -255,7 +364,7 @@ export default function Header() {
               <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
             </svg>
 
-            <span className="min-w-[10px] text-[9px] tabular-nums">
+            <span className="flex min-w-[18px] items-center justify-center rounded-full bg-[#B89A65] px-1 py-[2px] text-[8px] font-medium tabular-nums text-white transition-transform duration-300 group-hover:scale-110">
               {wishlistLoaded ? wishlistCount : 0}
             </span>
           </Link>
@@ -263,18 +372,23 @@ export default function Header() {
           {/* Shopping Bag */}
           <Link
             href="/cart"
-            aria-label={`Shopping bag with ${cartLoaded ? cartCount : 0} items`}
-            className={`group flex items-center gap-1 text-[9px] font-medium tracking-[0.12em] transition-colors hover:text-[#B89A65] sm:text-[10px] ${
+            aria-label={`Shopping bag with ${
+              cartLoaded ? cartCount : 0
+            } items`}
+            className={`group flex items-center gap-1 text-[9px] font-medium tracking-[0.12em] transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] sm:text-[10px] ${
               isTransparent ? "text-white" : "text-[#542B31]"
             }`}
           >
             <span>BAG</span>
+
             <span
-              className={`tabular-nums ${
-                isTransparent ? "text-[#E5CEAA]" : "text-[#8D7049]"
+              className={`flex min-w-[18px] items-center justify-center rounded-full px-1 py-[2px] text-[8px] tabular-nums ${
+                isTransparent
+                  ? "bg-[#B89A65] text-white"
+                  : "bg-[#542B31] text-[#F7F2E9]"
               }`}
             >
-              ({cartLoaded ? cartCount : 0})
+              {cartLoaded ? cartCount : 0}
             </span>
           </Link>
         </div>
@@ -282,8 +396,9 @@ export default function Header() {
 
       {/* Desktop Navigation */}
       <nav
+        ref={desktopNavRef}
         aria-label="Main navigation"
-        className={`hidden min-h-[48px] items-center justify-center gap-7 px-4 lg:flex xl:gap-12 ${
+        className={`hidden min-h-[48px] items-center justify-center gap-6 px-4 lg:flex xl:gap-9 ${
           isTransparent
             ? "border-b border-white/20"
             : "border-b border-[#B89A65]/20"
@@ -293,21 +408,128 @@ export default function Header() {
           <Link
             key={item.number}
             href={item.href}
-            className={`group relative flex h-[48px] items-center whitespace-nowrap text-[9px] font-medium tracking-[0.17em] transition-colors duration-300 xl:text-[10px] xl:tracking-[0.20em] ${
-              isTransparent
-                ? "text-white/90 hover:text-[#E5CEAA]"
-                : "text-[#292820]/80 hover:text-[#542B31]"
-            }`}
+            aria-current={isActivePath(item.href) ? "page" : undefined}
+            className={desktopLinkClass(item.href)}
+            onClick={closeDesktopDropdown}
           >
             {item.label.toUpperCase()}
 
-            <span
-              className={`absolute bottom-0 left-0 h-px w-0 transition-all duration-500 group-hover:w-full ${
-                isTransparent ? "bg-[#E5CEAA]" : "bg-[#542B31]"
-              }`}
-            />
+            <span className={desktopUnderlineClass(item.href)} />
           </Link>
         ))}
+
+        {/* Collections Dropdown */}
+        <div className="group relative flex h-[48px] items-center">
+          <button
+            type="button"
+            aria-haspopup="true"
+            aria-expanded={desktopDropdown === "collections"}
+            aria-controls="desktop-collections-menu"
+            onClick={() => toggleDesktopDropdown("collections")}
+            className={`flex h-full items-center gap-2 whitespace-nowrap text-[9px] font-medium tracking-[0.15em] transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#B89A65] xl:text-[10px] xl:tracking-[0.18em] ${
+              desktopDropdown === "collections"
+                ? "text-[#B89A65]"
+                : isTransparent
+                  ? "text-white/90"
+                  : "text-[#292820]/80"
+            }`}
+          >
+            COLLECTIONS
+            <span
+              className={`${chevronClass} ${
+                desktopDropdown === "collections" ? "rotate-[225deg]" : ""
+              }`}
+            />
+          </button>
+
+          <div
+            id="desktop-collections-menu"
+            aria-hidden={desktopDropdown !== "collections"}
+            className={`absolute left-1/2 top-full z-50 w-[220px] -translate-x-1/2 border border-[#B89A65]/30 bg-[#F7F2E9] py-2 shadow-[0_15px_30px_rgba(41,40,32,0.12)] transition-all duration-200 ${
+              desktopDropdown === "collections"
+                ? "visible translate-y-0 opacity-100"
+                : "invisible translate-y-2 opacity-0 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+            }`}
+          >
+            <p className="px-5 pb-2 pt-3 text-[8px] font-medium tracking-[0.2em] text-[#B89A65]">
+              EXPLORE BY CRAFT
+            </p>
+
+            {collections.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={closeDesktopDropdown}
+                tabIndex={desktopDropdown === "collections" ? 0 : -1}
+                className={dropdownLinkClass}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Shop by Occasion Dropdown */}
+        <div className="group relative flex h-[48px] items-center">
+          <button
+            type="button"
+            aria-haspopup="true"
+            aria-expanded={desktopDropdown === "occasions"}
+            aria-controls="desktop-occasions-menu"
+            onClick={() => toggleDesktopDropdown("occasions")}
+            className={`flex h-full items-center gap-2 whitespace-nowrap text-[9px] font-medium tracking-[0.15em] transition-colors hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#B89A65] xl:text-[10px] xl:tracking-[0.18em] ${
+              desktopDropdown === "occasions"
+                ? "text-[#B89A65]"
+                : isTransparent
+                  ? "text-white/90"
+                  : "text-[#292820]/80"
+            }`}
+          >
+            SHOP BY OCCASION
+            <span
+              className={`${chevronClass} ${
+                desktopDropdown === "occasions" ? "rotate-[225deg]" : ""
+              }`}
+            />
+          </button>
+
+          <div
+            id="desktop-occasions-menu"
+            aria-hidden={desktopDropdown !== "occasions"}
+            className={`absolute left-1/2 top-full z-50 w-[240px] -translate-x-1/2 border border-[#B89A65]/30 bg-[#F7F2E9] py-2 shadow-[0_15px_30px_rgba(41,40,32,0.12)] transition-all duration-200 ${
+              desktopDropdown === "occasions"
+                ? "visible translate-y-0 opacity-100"
+                : "invisible translate-y-2 opacity-0 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+            }`}
+          >
+            <p className="px-5 pb-2 pt-3 text-[8px] font-medium tracking-[0.2em] text-[#B89A65]">
+              FIND YOUR PERFECT DRAPE
+            </p>
+
+            {occasions.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={closeDesktopDropdown}
+                tabIndex={desktopDropdown === "occasions" ? 0 : -1}
+                className={dropdownLinkClass}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Our Story */}
+        <Link
+          href="/about"
+          aria-current={pathname === "/about" ? "page" : undefined}
+          onClick={closeDesktopDropdown}
+          className={desktopLinkClass("/about")}
+        >
+          OUR STORY
+          <span className={desktopUnderlineClass("/about")} />
+        </Link>
       </nav>
 
       {/* Mobile Navigation */}
@@ -339,25 +561,148 @@ export default function Header() {
             </span>
           </div>
 
-          {/* Navigation Links */}
-          <div className="border-t border-[#B89A65]/30">
-            {navigation.map((item) => (
+          <nav aria-label="Mobile navigation">
+            <div className="border-t border-[#B89A65]/30">
+              {/* Main Links */}
+              {navigation.map((item) => (
+                <Link
+                  key={item.number}
+                  href={item.href}
+                  onClick={closeMenu}
+                  className="group flex min-h-[62px] items-center justify-between gap-4 border-b border-[#B89A65]/30 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#B89A65]"
+                >
+                  <span className="font-serif text-[28px] leading-tight text-[#542B31] transition-transform duration-300 group-hover:translate-x-2 sm:text-[34px]">
+                    {item.label}
+                  </span>
+
+                  <span className="text-[9px] tracking-[0.16em] text-[#B89A65]">
+                    {item.number}
+                  </span>
+                </Link>
+              ))}
+
+              {/* Collections Accordion */}
+              <div className="border-b border-[#B89A65]/30">
+                <button
+                  type="button"
+                  aria-expanded={mobileDropdown === "collections"}
+                  aria-controls="mobile-collections-menu"
+                  onClick={() => toggleMobileDropdown("collections")}
+                  className="flex min-h-[62px] w-full items-center justify-between gap-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#B89A65]"
+                >
+                  <span className="font-serif text-[28px] leading-tight text-[#542B31] sm:text-[34px]">
+                    Collections
+                  </span>
+
+                  <span
+                    className={`text-[15px] text-[#B89A65] transition-transform duration-300 ${
+                      mobileDropdown === "collections" ? "rotate-180" : ""
+                    }`}
+                  >
+                    ↓
+                  </span>
+                </button>
+
+                <div
+                  id="mobile-collections-menu"
+                  aria-hidden={mobileDropdown !== "collections"}
+                  className={`grid transition-all duration-300 ${
+                    mobileDropdown === "collections"
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="mx-1 mb-4 rounded-sm border border-[#B89A65]/25 bg-[#E9E1D5]/55 px-4 py-3">
+                      <p className="mb-2 text-[8px] font-semibold tracking-[0.2em] text-[#8D7049]">
+                        EXPLORE BY CRAFT
+                      </p>
+
+                      {collections.map((item) => (
+                        <Link
+                          key={item.label}
+                          href={item.href}
+                          onClick={closeMenu}
+                          tabIndex={mobileDropdown === "collections" ? 0 : -1}
+                          className={mobileSubmenuLinkClass}
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Shop by Occasion Accordion */}
+              <div className="border-b border-[#B89A65]/30">
+                <button
+                  type="button"
+                  aria-expanded={mobileDropdown === "occasions"}
+                  aria-controls="mobile-occasions-menu"
+                  onClick={() => toggleMobileDropdown("occasions")}
+                  className="flex min-h-[62px] w-full items-center justify-between gap-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#B89A65]"
+                >
+                  <span className="font-serif text-[28px] leading-tight text-[#542B31] sm:text-[34px]">
+                    Shop by Occasion
+                  </span>
+
+                  <span
+                    className={`text-[15px] text-[#B89A65] transition-transform duration-300 ${
+                      mobileDropdown === "occasions" ? "rotate-180" : ""
+                    }`}
+                  >
+                    ↓
+                  </span>
+                </button>
+
+                <div
+                  id="mobile-occasions-menu"
+                  aria-hidden={mobileDropdown !== "occasions"}
+                  className={`grid transition-all duration-300 ${
+                    mobileDropdown === "occasions"
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="mx-1 mb-4 rounded-sm border border-[#B89A65]/25 bg-[#E9E1D5]/55 px-4 py-3">
+                      <p className="mb-2 text-[8px] font-semibold tracking-[0.2em] text-[#8D7049]">
+                        FIND YOUR PERFECT DRAPE
+                      </p>
+
+                      {occasions.map((item) => (
+                        <Link
+                          key={item.label}
+                          href={item.href}
+                          onClick={closeMenu}
+                          tabIndex={mobileDropdown === "occasions" ? 0 : -1}
+                          className={mobileSubmenuLinkClass}
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Our Story */}
               <Link
-                key={item.number}
-                href={item.href}
+                href="/about"
                 onClick={closeMenu}
-                className="group flex min-h-[66px] items-center justify-between gap-4 border-b border-[#B89A65]/30 py-3"
+                className="group flex min-h-[62px] items-center justify-between gap-4 border-b border-[#B89A65]/30 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#B89A65]"
               >
                 <span className="font-serif text-[28px] leading-tight text-[#542B31] transition-transform duration-300 group-hover:translate-x-2 sm:text-[34px]">
-                  {item.label}
+                  Our Story
                 </span>
 
                 <span className="text-[9px] tracking-[0.16em] text-[#B89A65]">
-                  {item.number}
+                  04
                 </span>
               </Link>
-            ))}
-          </div>
+            </div>
+          </nav>
 
           {/* Secondary Links */}
           <div className="mt-7 grid grid-cols-2 gap-x-5 gap-y-5 text-[9px] font-medium tracking-[0.15em] text-[#292820]">

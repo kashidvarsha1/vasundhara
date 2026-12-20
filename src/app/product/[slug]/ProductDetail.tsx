@@ -39,9 +39,23 @@ export default function ProductDetail() {
     );
   }, [product?.id, product?.stock]);
 
+  // Automatically clear the success message after two seconds.
+  useEffect(() => {
+    if (!added) return;
+
+    const timer = setTimeout(() => {
+      setAdded(false);
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [added]);
+
   if (!isLoaded) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center text-sm text-[#542B31]">
+      <div
+        className="flex min-h-[70vh] items-center justify-center text-sm text-[#542B31]"
+        role="status"
+      >
         Loading product...
       </div>
     );
@@ -49,7 +63,7 @@ export default function ProductDetail() {
 
   if (!product) {
     return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center">
+      <div className="flex min-h-[70vh] flex-col items-center justify-center px-5 text-center">
         <h1 className="font-serif text-4xl text-[#542B31]">
           Product Not Found
         </h1>
@@ -60,7 +74,7 @@ export default function ProductDetail() {
 
         <Link
           href="/shop"
-          className="mt-5 text-sm underline text-[#542B31]"
+          className="mt-5 text-sm text-[#542B31] underline underline-offset-4 transition hover:text-[#B89A65]"
         >
           Return to Shop
         </Link>
@@ -84,10 +98,6 @@ export default function ProductDetail() {
 
     addToCart(product, quantity);
     setAdded(true);
-
-    setTimeout(() => {
-      setAdded(false);
-    }, 2000);
   };
 
   const handleShopNow = () => {
@@ -101,18 +111,17 @@ export default function ProductDetail() {
     <div className="mx-auto max-w-7xl px-5 py-10 md:px-10 md:py-16">
       <Link
         href="/shop"
-        className="mb-8 inline-block text-xs tracking-widest text-[#292820]/60"
+        className="mb-8 inline-block text-xs tracking-widest text-[#292820]/60 transition hover:text-[#542B31]"
       >
         ← BACK TO SHOP
       </Link>
 
       <div className="grid gap-12 md:grid-cols-2 md:gap-16">
-
         {/* Product Image */}
         <div className="relative aspect-[3/4] overflow-hidden bg-[#E9E1D5]">
           <Image
             src={product.image}
-            alt={product.name}
+            alt={`${product.name} saree`}
             fill
             priority
             unoptimized
@@ -134,7 +143,7 @@ export default function ProductDetail() {
             {product.categoryName}
           </p>
 
-          <h1 className="mt-4 font-serif text-4xl text-[#542B31] md:text-5xl">
+          <h1 className="mt-4 font-serif text-4xl leading-tight text-[#542B31] md:text-5xl">
             {product.name}
           </h1>
 
@@ -143,7 +152,7 @@ export default function ProductDetail() {
           </p>
 
           {/* Stock Availability */}
-          <div className="mt-4">
+          <div className="mt-4" role="status" aria-live="polite">
             {isOutOfStock ? (
               <p className="text-sm font-medium text-[#542B31]">
                 Currently unavailable. This product is out of stock.
@@ -192,7 +201,10 @@ export default function ProductDetail() {
               QUANTITY
             </span>
 
-            <div className="flex items-center border border-[#B89A65]/50">
+            <div
+              className="flex items-center border border-[#B89A65]/50"
+              aria-label="Product quantity selector"
+            >
               <button
                 type="button"
                 onClick={() =>
@@ -200,12 +212,16 @@ export default function ProductDetail() {
                 }
                 disabled={isOutOfStock || quantity <= 1}
                 aria-label="Decrease quantity"
-                className="px-4 py-3 transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-40"
+                className="px-4 py-3 transition hover:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#542B31] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 −
               </button>
 
-              <span className="min-w-8 text-center text-sm">
+              <span
+                className="min-w-8 text-center text-sm tabular-nums"
+                aria-live="polite"
+                aria-atomic="true"
+              >
                 {quantity}
               </span>
 
@@ -218,7 +234,7 @@ export default function ProductDetail() {
                 }
                 disabled={isOutOfStock || isMaxQuantity}
                 aria-label="Increase quantity"
-                className="px-4 py-3 transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-40"
+                className="px-4 py-3 transition hover:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#542B31] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 +
               </button>
@@ -230,7 +246,8 @@ export default function ProductDetail() {
             type="button"
             onClick={handleAddToBag}
             disabled={isOutOfStock}
-            className="mt-8 w-full bg-[#542B31] px-8 py-5 text-xs tracking-[0.2em] text-white transition hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40 disabled:hover:bg-[#292820]/40"
+            aria-live="polite"
+            className="mt-8 w-full bg-[#542B31] px-8 py-5 text-xs tracking-[0.2em] text-white transition hover:bg-[#3D1E23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65] disabled:cursor-not-allowed disabled:bg-[#292820]/40 disabled:hover:bg-[#292820]/40"
           >
             {isOutOfStock
               ? "OUT OF STOCK"
@@ -253,9 +270,9 @@ export default function ProductDetail() {
             type="button"
             onClick={() => toggleWishlist(product)}
             aria-pressed={wishlisted}
-            className="mt-4 flex w-full items-center justify-center gap-3 border border-[#B89A65]/60 px-8 py-4 text-xs tracking-[0.15em] text-[#542B31] transition hover:bg-[#E9E1D5]"
+            className="mt-4 flex w-full items-center justify-center gap-3 border border-[#B89A65]/60 px-8 py-4 text-xs tracking-[0.15em] text-[#542B31] transition hover:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#542B31]"
           >
-            <span className="text-xl">
+            <span className="text-xl" aria-hidden="true">
               {wishlisted ? "♥" : "♡"}
             </span>
 

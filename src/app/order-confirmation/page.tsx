@@ -13,6 +13,40 @@ type ConfirmationState =
   | "demo-failure"
   | "missing";
 
+function StatusIcon({ state }: { state: ConfirmationState }) {
+  if (state === "loading") {
+    return (
+      <div
+        className="h-7 w-7 animate-spin rounded-full border-2 border-[#B89A65]/30 border-t-[#542B31]"
+        aria-hidden="true"
+      />
+    );
+  }
+
+  const isFailure = state === "demo-failure";
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`h-7 w-7 ${
+        isFailure ? "text-[#542B31]" : "text-[#542B31]"
+      }`}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {isFailure ? (
+        <path d="M18 6 6 18M6 6l12 12" />
+      ) : (
+        <path d="m5 12 4 4L19 6" />
+      )}
+    </svg>
+  );
+}
+
 export default function OrderConfirmationPage() {
   const [orderNumber, setOrderNumber] = useState("");
   const [confirmationState, setConfirmationState] =
@@ -35,8 +69,8 @@ export default function OrderConfirmationPage() {
       return;
     }
 
-    if (order) {
-      setOrderNumber(order);
+    if (order.trim()) {
+      setOrderNumber(order.trim());
       setConfirmationState("cod");
       return;
     }
@@ -46,61 +80,48 @@ export default function OrderConfirmationPage() {
 
   const isDemoSuccess = confirmationState === "demo-success";
   const isDemoFailure = confirmationState === "demo-failure";
-  const isDemo = isDemoSuccess || isDemoFailure;
+
+  const pageLabel =
+    confirmationState === "cod"
+      ? "ORDER RECEIVED"
+      : isDemoSuccess || isDemoFailure
+        ? "PAYMENT DEMO"
+        : "VASUNDHARA";
 
   return (
     <main className="min-h-screen bg-[#F7F2E9]">
       <Header />
 
-      <section className="flex min-h-[65vh] items-center justify-center px-5 py-16">
-        <div className="w-full max-w-2xl border border-[#B89A65]/40 bg-white/45 px-6 py-12 text-center sm:px-12 sm:py-16">
-          {/* Status Icon */}
+      <section className="flex min-h-[65vh] items-center justify-center px-4 py-12 sm:px-5 sm:py-16">
+        <div className="w-full max-w-2xl border border-[#B89A65]/40 bg-white/45 px-5 py-10 text-center sm:px-12 sm:py-16">
           <div
             className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full border ${
               isDemoFailure
-                ? "border-[#542B31]/40"
-                : "border-[#B89A65]/60"
+                ? "border-[#542B31]/40 bg-[#542B31]/5"
+                : "border-[#B89A65]/60 bg-[#B89A65]/5"
             }`}
+            aria-hidden="true"
           >
-            {isDemoFailure ? (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="h-7 w-7 text-[#542B31]"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="h-7 w-7 text-[#542B31]"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            )}
+            <StatusIcon state={confirmationState} />
           </div>
 
           {confirmationState === "loading" ? (
-            <p className="mt-8 text-[10px] tracking-[0.25em] text-[#542B31]">
-              PREPARING YOUR CONFIRMATION...
-            </p>
+            <div
+              className="mt-8"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="text-[10px] tracking-[0.25em] text-[#542B31]">
+                PREPARING YOUR CONFIRMATION...
+              </p>
+            </div>
           ) : confirmationState === "cod" ? (
-            <>
+            <div aria-live="polite">
               <p className="mt-8 text-[9px] tracking-[0.3em] text-[#B89A65]">
-                VASUNDHARA · ORDER RECEIVED
+                VASUNDHARA · {pageLabel}
               </p>
 
-              <h1 className="mt-4 font-serif text-3xl text-[#542B31] sm:text-5xl">
+              <h1 className="mt-4 font-serif text-3xl leading-tight text-[#542B31] sm:text-5xl">
                 Thank you for your order.
               </h1>
 
@@ -134,18 +155,18 @@ export default function OrderConfirmationPage() {
 
               <Link
                 href="/shop"
-                className="mt-9 inline-block bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
+                className="mt-9 inline-block w-full bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23] sm:w-auto"
               >
                 CONTINUE EXPLORING →
               </Link>
-            </>
+            </div>
           ) : isDemoSuccess ? (
-            <>
+            <div aria-live="polite">
               <p className="mt-8 text-[9px] tracking-[0.3em] text-[#B89A65]">
-                VASUNDHARA · PAYMENT DEMO
+                VASUNDHARA · {pageLabel}
               </p>
 
-              <h1 className="mt-4 font-serif text-3xl text-[#542B31] sm:text-5xl">
+              <h1 className="mt-4 font-serif text-3xl leading-tight text-[#542B31] sm:text-5xl">
                 Demo payment completed.
               </h1>
 
@@ -179,18 +200,18 @@ export default function OrderConfirmationPage() {
 
               <Link
                 href="/cart"
-                className="mt-9 inline-block bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
+                className="mt-9 inline-block w-full bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23] sm:w-auto"
               >
                 RETURN TO SHOPPING BAG →
               </Link>
-            </>
+            </div>
           ) : isDemoFailure ? (
-            <>
+            <div aria-live="polite">
               <p className="mt-8 text-[9px] tracking-[0.3em] text-[#B89A65]">
-                VASUNDHARA · PAYMENT DEMO
+                VASUNDHARA · {pageLabel}
               </p>
 
-              <h1 className="mt-4 font-serif text-3xl text-[#542B31] sm:text-5xl">
+              <h1 className="mt-4 font-serif text-3xl leading-tight text-[#542B31] sm:text-5xl">
                 Payment not completed.
               </h1>
 
@@ -213,18 +234,18 @@ export default function OrderConfirmationPage() {
 
               <Link
                 href="/checkout"
-                className="mt-9 inline-block bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
+                className="mt-9 inline-block w-full bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23] sm:w-auto"
               >
                 RETURN TO CHECKOUT →
               </Link>
-            </>
+            </div>
           ) : (
-            <>
+            <div aria-live="polite">
               <p className="mt-8 text-[9px] tracking-[0.3em] text-[#B89A65]">
                 VASUNDHARA
               </p>
 
-              <h1 className="mt-4 font-serif text-3xl text-[#542B31] sm:text-4xl">
+              <h1 className="mt-4 font-serif text-3xl leading-tight text-[#542B31] sm:text-4xl">
                 No order reference found.
               </h1>
 
@@ -233,13 +254,22 @@ export default function OrderConfirmationPage() {
                 Please visit the shop to continue exploring.
               </p>
 
-              <Link
-                href="/shop"
-                className="mt-8 inline-block bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
-              >
-                EXPLORE COLLECTION →
-              </Link>
-            </>
+              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                <Link
+                  href="/shop"
+                  className="inline-block bg-[#542B31] px-9 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
+                >
+                  EXPLORE COLLECTION →
+                </Link>
+
+                <Link
+                  href="/"
+                  className="inline-block border border-[#542B31]/50 px-9 py-4 text-[9px] tracking-[0.2em] text-[#542B31] transition hover:bg-[#542B31] hover:text-white"
+                >
+                  BACK TO HOME
+                </Link>
+              </div>
+            </div>
           )}
         </div>
       </section>

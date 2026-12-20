@@ -6,11 +6,14 @@ import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
+type AccountMode = "login" | "register";
+type MessageType = "error" | "info" | "";
+
 export default function AccountPage() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AccountMode>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState<"error" | "info" | "">("");
+  const [messageType, setMessageType] = useState<MessageType>("");
 
   const [form, setForm] = useState({
     name: "",
@@ -18,15 +21,20 @@ export default function AccountPage() {
     password: "",
   });
 
-  function changeMode(nextMode: "login" | "register") {
-    setMode(nextMode);
+  function clearFeedback() {
     setMessage("");
     setMessageType("");
+  }
+
+  function changeMode(nextMode: AccountMode) {
+    setMode(nextMode);
+    clearFeedback();
     setShowPassword(false);
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    clearFeedback();
 
     const name = form.name.trim();
     const email = form.email.trim();
@@ -196,9 +204,11 @@ export default function AccountPage() {
                     maxLength={100}
                     value={form.name}
                     onChange={(e) => {
-                      setForm({ ...form, name: e.target.value });
-                      setMessage("");
-                      setMessageType("");
+                      setForm((current) => ({
+                        ...current,
+                        name: e.target.value,
+                      }));
+                      clearFeedback();
                     }}
                     placeholder="Your full name"
                     className="w-full border border-[#E9E1D5] bg-[#FCFAF6] px-4 py-3.5 text-sm outline-none transition placeholder:text-[#292820]/35 focus:border-[#B89A65] focus:bg-white"
@@ -222,9 +232,11 @@ export default function AccountPage() {
                   maxLength={254}
                   value={form.email}
                   onChange={(e) => {
-                    setForm({ ...form, email: e.target.value });
-                    setMessage("");
-                    setMessageType("");
+                    setForm((current) => ({
+                      ...current,
+                      email: e.target.value,
+                    }));
+                    clearFeedback();
                   }}
                   placeholder="you@example.com"
                   className="w-full border border-[#E9E1D5] bg-[#FCFAF6] px-4 py-3.5 text-sm outline-none transition placeholder:text-[#292820]/35 focus:border-[#B89A65] focus:bg-white"
@@ -251,9 +263,11 @@ export default function AccountPage() {
                     }
                     value={form.password}
                     onChange={(e) => {
-                      setForm({ ...form, password: e.target.value });
-                      setMessage("");
-                      setMessageType("");
+                      setForm((current) => ({
+                        ...current,
+                        password: e.target.value,
+                      }));
+                      clearFeedback();
                     }}
                     placeholder="Minimum 8 characters"
                     className="min-w-0 w-full bg-transparent px-4 py-3.5 text-sm outline-none placeholder:text-[#292820]/35"
@@ -264,7 +278,7 @@ export default function AccountPage() {
                     onClick={() => setShowPassword((current) => !current)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="shrink-0 px-4 py-3 text-[9px] tracking-wider text-[#542B31]/65 transition hover:text-[#B89A65]"
+                    className="shrink-0 px-4 py-3 text-[9px] tracking-wider text-[#542B31]/65 transition hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89A65]"
                   >
                     {showPassword ? "HIDE" : "SHOW"}
                   </button>
@@ -304,7 +318,7 @@ export default function AccountPage() {
               {/* Feedback */}
               {message && (
                 <p
-                  role="status"
+                  role={messageType === "error" ? "alert" : "status"}
                   aria-live="polite"
                   className={`text-center text-xs leading-6 ${
                     messageType === "error"

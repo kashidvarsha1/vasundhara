@@ -33,9 +33,19 @@ const notoSerifDevanagari = Noto_Serif_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "VASUNDHARA | Elegance Woven in Every Thread",
+  title: {
+    default: "VASUNDHARA | Elegance Woven in Every Thread",
+    template: "%s | VASUNDHARA",
+  },
   description:
     "Discover timeless Indian sarees celebrating heritage, craftsmanship and contemporary elegance.",
+  openGraph: {
+    title: "VASUNDHARA | Elegance Woven in Every Thread",
+    description:
+      "Explore timeless Indian sarees inspired by India's rich textile heritage.",
+    type: "website",
+    siteName: "VASUNDHARA",
+  },
 };
 
 export default function RootLayout({

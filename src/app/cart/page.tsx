@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -9,6 +10,47 @@ import Footer from "@/components/layout/Footer";
 import ShopNowButton from "@/components/ui/ShopNowButton";
 import StockBadge from "@/components/ui/StockBadge";
 import { useCart } from "@/context/CartContext";
+
+function CartProductImage({
+  src,
+  alt,
+  href,
+}: {
+  src: string;
+  alt: string;
+  href: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <Link
+      href={href}
+      aria-label={`View ${alt}`}
+      className="relative h-32 w-24 shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-40 sm:w-32"
+    >
+      {!imageFailed ? (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          unoptimized
+          sizes="(max-width: 640px) 96px, 128px"
+          className="object-cover transition duration-700 hover:scale-105"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center bg-[#E9E1D5] px-2"
+        >
+          <span className="text-center font-serif text-xs tracking-widest text-[#542B31]/60">
+            VASUNDHARA
+          </span>
+        </div>
+      )}
+    </Link>
+  );
+}
 
 export default function CartPage() {
   const router = useRouter();
@@ -37,11 +79,17 @@ export default function CartPage() {
     return (
       <main className="min-h-screen bg-[#F7F2E9]">
         <Header />
-        <div className="flex min-h-[50vh] items-center justify-center">
+
+        <div
+          className="flex min-h-[50vh] items-center justify-center"
+          role="status"
+          aria-live="polite"
+        >
           <p className="text-[10px] tracking-[0.25em] text-[#542B31]">
             LOADING YOUR BAG...
           </p>
         </div>
+
         <Footer />
       </main>
     );
@@ -113,19 +161,11 @@ export default function CartPage() {
                     >
                       {/* Product */}
                       <div className="flex min-w-0 gap-4 sm:gap-5">
-                        <Link
+                        <CartProductImage
+                          src={item.product.image}
+                          alt={item.product.name}
                           href={`/product/${item.product.slug}`}
-                          className="relative h-32 w-24 shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-40 sm:w-32"
-                        >
-                          <Image
-                            src={item.product.image}
-                            alt={item.product.name}
-                            fill
-                            unoptimized
-                            sizes="(max-width: 640px) 96px, 128px"
-                            className="object-cover transition duration-700 hover:scale-105"
-                          />
-                        </Link>
+                        />
 
                         <div className="flex min-w-0 flex-col justify-center">
                           <p className="text-[8px] tracking-[0.18em] text-[#B89A65] sm:text-[9px] sm:tracking-[0.22em]">
@@ -174,7 +214,7 @@ export default function CartPage() {
                             onClick={() =>
                               removeFromCart(item.product.id)
                             }
-                            className="mt-3 w-fit text-[9px] tracking-[0.16em] text-[#542B31]/70 underline underline-offset-4 transition hover:text-[#B89A65] sm:mt-4 sm:text-[10px]"
+                            className="mt-3 w-fit text-[9px] tracking-[0.16em] text-[#542B31]/70 underline underline-offset-4 transition hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] sm:mt-4 sm:text-[10px]"
                           >
                             REMOVE
                           </button>
@@ -187,7 +227,10 @@ export default function CartPage() {
                           QUANTITY
                         </span>
 
-                        <div className="inline-flex h-10 items-center border border-[#B89A65]/50 bg-white/30">
+                        <div
+                          className="inline-flex h-10 items-center border border-[#B89A65]/50 bg-white/30"
+                          aria-label={`Quantity controls for ${item.product.name}`}
+                        >
                           <button
                             type="button"
                             aria-label={`Decrease quantity of ${item.product.name}`}
@@ -198,12 +241,15 @@ export default function CartPage() {
                               )
                             }
                             disabled={item.quantity <= 1}
-                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89A65] disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             −
                           </button>
 
-                          <span className="min-w-7 text-center text-xs tabular-nums text-[#292820]">
+                          <span
+                            className="min-w-7 text-center text-xs tabular-nums text-[#292820]"
+                            aria-live="polite"
+                          >
                             {item.quantity}
                           </span>
 
@@ -217,7 +263,7 @@ export default function CartPage() {
                               )
                             }
                             disabled={isOutOfStock || isMaxQuantity}
-                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89A65] disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             +
                           </button>
@@ -246,7 +292,7 @@ export default function CartPage() {
               <div className="mt-6 hidden md:block">
                 <Link
                   href="/shop"
-                  className="inline-flex items-center gap-2 text-[9px] tracking-[0.18em] text-[#542B31] transition hover:text-[#B89A65]"
+                  className="inline-flex items-center gap-2 text-[9px] tracking-[0.18em] text-[#542B31] transition hover:text-[#B89A65] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
                 >
                   <span>←</span>
                   CONTINUE EXPLORING
@@ -298,7 +344,10 @@ export default function CartPage() {
               </div>
 
               {hasStockIssue && (
-                <div className="mt-5 border border-[#542B31]/20 bg-[#542B31]/5 p-3">
+                <div
+                  role="alert"
+                  className="mt-5 border border-[#542B31]/20 bg-[#542B31]/5 p-3"
+                >
                   <p className="text-[10px] leading-5 text-[#542B31]">
                     Please review the unavailable or excess-quantity items
                     in your bag before proceeding.
@@ -309,8 +358,8 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={handleCheckout}
-                disabled={hasStockIssue}
-                className="mt-7 w-full bg-[#542B31] px-4 py-4 text-[9px] tracking-[0.2em] text-white transition duration-300 hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40 sm:py-[18px] sm:text-[10px]"
+                disabled={hasStockIssue || cartItems.length === 0}
+                className="mt-7 w-full bg-[#542B31] px-4 py-4 text-[9px] tracking-[0.2em] text-white transition duration-300 hover:bg-[#3D1E23] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65] disabled:cursor-not-allowed disabled:bg-[#292820]/40 sm:py-[18px] sm:text-[10px]"
               >
                 PROCEED TO CHECKOUT <span className="ml-1">→</span>
               </button>
