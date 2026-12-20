@@ -1,13 +1,10 @@
 
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { requireAdmin } from "@/lib/supabase/adminGuard";
 import AdminDashboard from "./DashboardContent";
 
 async function AdminContent() {
   await io();
-
-  await requireAdmin();
 
   return <AdminDashboard />;
 }

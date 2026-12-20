@@ -6,9 +6,7 @@ import {
   Noto_Serif_Devanagari,
 } from "next/font/google";
 
-import { InventoryProvider } from "@/context/InventoryContext";
-import { CartProvider } from "@/context/CartContext";
-import { WishlistProvider } from "@/context/WishlistContext";
+import StorefrontProviders from "@/components/providers/StorefrontProviders";
 
 import "./globals.css";
 
@@ -50,13 +48,7 @@ export default function RootLayout({
       <body
         className={`${bodoniModa.variable} ${manrope.variable} ${notoSerifDevanagari.variable} antialiased`}
       >
-        <InventoryProvider>
-          <CartProvider>
-            <WishlistProvider>
-              {children}
-            </WishlistProvider>
-          </CartProvider>
-        </InventoryProvider>
+        <StorefrontProviders>{children}</StorefrontProviders>
       </body>
     </html>
   );

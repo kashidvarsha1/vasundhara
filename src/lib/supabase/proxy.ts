@@ -1,12 +1,16 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  ADMIN_EMAIL,
-  GUEST_EMAIL,
-} from "@/lib/supabase/admin";
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Public portfolio demo: admin routes do not require Supabase login.
+  // Admin pages use fictional local demo data, never real database data.
+  if (pathname.startsWith("/admin")) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -37,44 +41,7 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-
-  const pathname = request.nextUrl.pathname;
-  const isAdminRoute = pathname.startsWith("/admin");
-  const isLoginPage = pathname === "/admin/login";
-
-  if (isAdminRoute && !isLoginPage) {
-    const email =
-      typeof claims?.email === "string"
-        ? claims.email.toLowerCase()
-        : "";
-
-    if (!email) {
-      const loginUrl = new URL("/admin/login", request.url);
-      const response = NextResponse.redirect(loginUrl);
-
-      supabaseResponse.cookies.getAll().forEach((cookie) => {
-        response.cookies.set(cookie);
-      });
-
-      return response;
-    }
-
-    const isOwner = email === ADMIN_EMAIL.toLowerCase();
-    const isGuest = email === GUEST_EMAIL.toLowerCase();
-
-    if (!isOwner && !isGuest) {
-      const homeUrl = new URL("/", request.url);
-      const response = NextResponse.redirect(homeUrl);
-
-      supabaseResponse.cookies.getAll().forEach((cookie) => {
-        response.cookies.set(cookie);
-      });
-
-      return response;
-    }
-  }
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }

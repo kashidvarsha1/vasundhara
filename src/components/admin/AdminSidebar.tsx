@@ -69,13 +69,13 @@ export default function AdminSidebar() {
 
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-[#E9E1D5] bg-white lg:sticky lg:top-0 lg:h-screen lg:w-[260px] lg:border-b-0 lg:border-r">
-
       {/* Brand */}
       <div className="border-b border-[#E9E1D5] px-5 py-5 sm:px-7 sm:py-7 lg:px-8 lg:py-9">
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/admin"
-            className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
+            aria-label="Vasundhara admin dashboard"
+            className="group block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
           >
             <span className="block font-serif text-xl tracking-[0.12em] text-[#542B31] transition-colors group-hover:text-[#B89A65] sm:text-2xl">
               VASUNDHARA
@@ -86,8 +86,8 @@ export default function AdminSidebar() {
             </span>
           </Link>
 
-          <span className="border border-[#E9E1D5] px-2.5 py-1.5 text-[8px] tracking-[0.18em] text-[#542B31]/65 lg:hidden">
-            ADMIN
+          <span className="border border-[#B89A65]/40 bg-[#F8F0DE] px-2.5 py-1.5 text-[8px] font-medium tracking-[0.15em] text-[#80612B] lg:hidden">
+            DEMO
           </span>
         </div>
       </div>
@@ -106,22 +106,25 @@ export default function AdminSidebar() {
             const isActive =
               item.href === "/admin"
                 ? pathname === "/admin"
-                : pathname.startsWith(item.href);
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`group relative flex min-w-0 flex-col items-center justify-center gap-2 rounded-sm px-1 py-3.5 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65] lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left ${
+                className={`group relative flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-2 rounded-sm px-1 py-3 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65] lg:min-h-0 lg:flex-row lg:justify-start lg:gap-3.5 lg:px-4 lg:py-3.5 lg:text-left ${
                   isActive
                     ? "bg-[#542B31] text-white"
                     : "text-[#292820]/65 hover:bg-[#F7F2E9] hover:text-[#542B31]"
                 }`}
               >
-                {/* Active indicator */}
                 {isActive && (
-                  <span className="absolute bottom-0 left-1/2 h-[2px] w-6 -translate-x-1/2 bg-[#B89A65] lg:bottom-3 lg:left-0 lg:top-3 lg:h-auto lg:w-[3px] lg:translate-x-0" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-1/2 h-[2px] w-6 -translate-x-1/2 bg-[#B89A65] lg:bottom-3 lg:left-0 lg:top-3 lg:h-auto lg:w-[3px] lg:translate-x-0"
+                  />
                 )}
 
                 <span className="shrink-0">
@@ -137,13 +140,26 @@ export default function AdminSidebar() {
         </nav>
       </div>
 
-      {/* Storefront Link */}
+      {/* Demo information */}
+      <div className="mx-5 mb-5 hidden border border-[#E9E1D5] bg-[#FCFAF6] p-4 lg:block">
+        <p className="text-[9px] font-medium tracking-[0.17em] text-[#80612B]">
+          PORTFOLIO DEMO
+        </p>
+        <p className="mt-2 text-[10px] leading-5 text-[#292820]/55">
+          Explore the sample store dashboard. Changes are temporary and reset on refresh.
+        </p>
+      </div>
+
+      {/* Desktop storefront link */}
       <div className="mt-auto hidden border-t border-[#E9E1D5] px-7 py-7 lg:block">
         <Link
           href="/"
-          className="group flex items-center gap-3 text-[10px] font-medium tracking-[0.16em] text-[#542B31] transition-colors hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
+          className="group flex items-center gap-3 rounded-sm text-[10px] font-medium tracking-[0.16em] text-[#542B31] transition-colors hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
         >
-          <span className="text-base transition-transform duration-200 group-hover:-translate-x-1">
+          <span
+            aria-hidden="true"
+            className="text-base transition-transform duration-200 group-hover:-translate-x-1"
+          >
             ←
           </span>
           <span>BACK TO STOREFRONT</span>
@@ -154,13 +170,13 @@ export default function AdminSidebar() {
         </p>
       </div>
 
-      {/* Mobile Storefront Link */}
+      {/* Mobile storefront link */}
       <div className="border-t border-[#E9E1D5] px-4 py-3.5 text-center lg:hidden">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-[9px] font-medium tracking-[0.17em] text-[#542B31] transition-colors hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
+          className="inline-flex min-h-9 items-center gap-2 rounded-sm px-3 text-[9px] font-medium tracking-[0.17em] text-[#542B31] transition-colors hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
         >
-          <span>←</span>
+          <span aria-hidden="true">←</span>
           BACK TO STOREFRONT
         </Link>
       </div>
