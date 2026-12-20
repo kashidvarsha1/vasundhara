@@ -48,25 +48,47 @@ export default function FAQPage() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <main className="bg-[#F7F2E9]">
+    <main className="min-h-screen bg-[#F7F2E9]">
       <Header />
 
-      <section className="px-5 py-20 text-center md:px-10 md:py-28">
-        <p className="mb-5 text-[10px] tracking-[0.3em] text-[#B89A65]">
-          WE ARE HERE TO HELP
-        </p>
+      {/* Hero */}
+      <section className="relative overflow-hidden px-5 pb-16 pt-24 text-center md:px-10 md:pb-24 md:pt-32">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-10 h-64 w-64 -translate-x-1/2 rounded-full border border-[#B89A65]/10 md:h-80 md:w-80"
+        />
 
-        <h1 className="font-serif text-5xl text-[#542B31] md:text-7xl">
-          Frequently Asked Questions
-        </h1>
+        <div className="relative">
+          <p className="mb-6 text-[10px] font-medium tracking-[0.35em] text-[#B89A65]">
+            THE VASUNDHARA EXPERIENCE
+          </p>
 
-        <p className="mx-auto mt-6 max-w-xl text-sm leading-8 text-[#292820]/70">
-          Find answers to common questions about our collections
-          and the VASUNDHARA shopping experience.
-        </p>
+          <h1 className="font-serif text-5xl leading-[1.12] text-[#542B31] md:text-7xl">
+            Frequently Asked
+            <span className="mt-2 block italic">Questions</span>
+          </h1>
+
+          <div className="mx-auto mt-8 h-px w-12 bg-[#B89A65]" />
+
+          <p className="mx-auto mt-7 max-w-lg text-sm leading-8 text-[#292820]/65 md:text-base">
+            Everything you would like to know about our collections
+            and the world of VASUNDHARA.
+          </p>
+        </div>
       </section>
 
+      {/* FAQ Accordion */}
       <section className="mx-auto max-w-3xl px-5 pb-24 md:px-10">
+        <div className="mb-8 flex items-center justify-between">
+          <p className="text-[10px] font-medium tracking-[0.25em] text-[#542B31]">
+            YOUR QUESTIONS, ANSWERED
+          </p>
+
+          <span className="text-[10px] tracking-[0.15em] text-[#292820]/45">
+            {String(faqs.length).padStart(2, "0")} QUESTIONS
+          </span>
+        </div>
+
         <div className="border-t border-[#B89A65]/40">
           {faqs.map((faq, index) => {
             const isOpen = openIndex === index;
@@ -75,7 +97,9 @@ export default function FAQPage() {
             return (
               <article
                 key={faq.question}
-                className="border-b border-[#B89A65]/40"
+                className={`border-b border-[#B89A65]/40 transition-colors duration-300 ${
+                  isOpen ? "bg-[#E9E1D5]/35" : ""
+                }`}
               >
                 <button
                   type="button"
@@ -84,53 +108,98 @@ export default function FAQPage() {
                   }
                   aria-expanded={isOpen}
                   aria-controls={answerId}
-                  className="flex w-full items-center justify-between gap-5 py-6 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65]"
+                  className="group flex w-full items-center gap-5 px-3 py-6 text-left transition-colors duration-300 hover:bg-[#E9E1D5]/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#B89A65] md:gap-7 md:px-5 md:py-7"
                 >
-                  <span className="font-serif text-xl text-[#542B31] md:text-2xl">
+                  <span
+                    className={`shrink-0 text-[10px] tracking-[0.15em] transition-colors ${
+                      isOpen ? "text-[#B89A65]" : "text-[#292820]/35"
+                    }`}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+
+                  <span
+                    className={`flex-1 font-serif text-lg leading-snug transition-colors md:text-2xl ${
+                      isOpen
+                        ? "text-[#542B31]"
+                        : "text-[#542B31]/85 group-hover:text-[#B89A65]"
+                    }`}
+                  >
                     {faq.question}
                   </span>
 
                   <span
                     aria-hidden="true"
-                    className="shrink-0 text-2xl text-[#B89A65]"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
+                      isOpen
+                        ? "rotate-180 border-[#542B31] bg-[#542B31] text-[#F7F2E9]"
+                        : "border-[#B89A65]/50 text-[#B89A65] group-hover:border-[#542B31] group-hover:text-[#542B31]"
+                    }`}
                   >
-                    {isOpen ? "−" : "+"}
+                    <span className="text-lg leading-none">
+                      {isOpen ? "−" : "+"}
+                    </span>
                   </span>
                 </button>
 
                 {isOpen && (
-                  <p
+                  <div
                     id={answerId}
-                    className="max-w-2xl pb-7 pr-8 text-sm leading-8 text-[#292820]/70"
+                    className="px-12 pb-7 pr-10 md:pl-[4.5rem] md:pr-16"
                   >
-                    {faq.answer}
-                  </p>
+                    <p className="max-w-2xl text-sm leading-8 text-[#292820]/70">
+                      {faq.answer}
+                    </p>
+                  </div>
                 )}
               </article>
             );
           })}
         </div>
 
-        <div className="mt-16 bg-[#E9E1D5] px-6 py-10 text-center">
-          <h2 className="font-serif text-3xl text-[#542B31]">
-            Still Have Questions?
-          </h2>
+        {/* Contact CTA */}
+        <div className="relative mt-20 overflow-hidden bg-[#542B31] px-6 py-14 text-center md:py-16">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full border border-[#B89A65]/20"
+          />
 
-          <p className="mt-3 text-sm text-[#292820]/70">
-            We would love to hear from you.
-          </p>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full border border-[#B89A65]/20"
+          />
 
-          <Link
-            href="/contact"
-            className="mt-6 inline-block border-b border-[#542B31] pb-2 text-[10px] tracking-[0.2em] text-[#542B31] transition hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
-          >
-            CONTACT US
-          </Link>
+          <div className="relative">
+            <p className="mb-5 text-[10px] tracking-[0.3em] text-[#B89A65]">
+              WE ARE HERE FOR YOU
+            </p>
+
+            <h2 className="font-serif text-3xl text-[#F7F2E9] md:text-4xl">
+              Still Have Questions?
+            </h2>
+
+            <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-[#F7F2E9]/65">
+              Every conversation begins somewhere.
+              We would love to hear from you.
+            </p>
+
+            <Link
+              href="/contact"
+              className="mt-8 inline-flex items-center gap-4 border-b border-[#B89A65] pb-3 text-[10px] font-medium tracking-[0.25em] text-[#F7F2E9] transition-colors duration-300 hover:text-[#B89A65] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
+            >
+              CONTACT US
+              <span aria-hidden="true" className="text-base">
+                →
+              </span>
+            </Link>
+          </div>
         </div>
 
-        <p className="mt-8 text-center text-[10px] leading-6 text-[#292820]/50">
+        {/* Demo Disclosure */}
+        <p className="mx-auto mt-8 max-w-lg text-center text-[10px] leading-6 tracking-wide text-[#292820]/45">
           VASUNDHARA is a fictional portfolio demonstration.
-          All information is sample content.
+          All information is sample content and does not represent
+          an active retail business.
         </p>
       </section>
 

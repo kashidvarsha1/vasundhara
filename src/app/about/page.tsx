@@ -27,54 +27,69 @@ const philosophy = [
 
 export default function AboutPage() {
   return (
-    <main className="bg-[#F7F2E9] text-[#292820]">
+    <main className="overflow-hidden bg-[#F7F2E9] text-[#292820]">
       <Header />
 
       {/* Hero */}
-      <section className="px-5 py-20 text-center md:px-10 md:py-28">
-        <p className="mb-5 text-[10px] tracking-[0.35em] text-[#B89A65]">
-          THE STORY OF VASUNDHARA
-        </p>
+      <section className="relative px-5 py-24 text-center sm:py-28 md:px-10 md:py-36">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#B89A65]/15 md:h-96 md:w-96"
+        />
 
-        <h1 className="font-serif text-5xl leading-tight text-[#542B31] md:text-7xl">
-          Rooted in Heritage,
-          <br />
-          Woven for Today.
-        </h1>
+        <div className="relative mx-auto max-w-5xl">
+          <p className="mb-6 text-[9px] tracking-[0.35em] text-[#B89A65] sm:text-[10px]">
+            THE STORY OF VASUNDHARA
+          </p>
 
-        <p className="mx-auto mt-7 max-w-2xl text-sm leading-8 text-[#292820]/65">
-          We celebrate the timeless beauty of Indian sarees through a
-          thoughtful blend of traditional textile inspiration and
-          contemporary elegance.
-        </p>
+          <h1 className="font-serif text-4xl leading-[1.2] text-[#542B31] sm:text-5xl md:text-7xl lg:text-[82px]">
+            Rooted in Heritage,
+            <br />
+            <span className="italic">Woven for Today.</span>
+          </h1>
+
+          <div className="mx-auto mt-8 h-px w-14 bg-[#B89A65]" />
+
+          <p className="mx-auto mt-7 max-w-2xl text-xs leading-7 text-[#292820]/65 sm:text-sm sm:leading-8">
+            We celebrate the timeless beauty of Indian sarees through a
+            thoughtful blend of traditional textile inspiration and
+            contemporary elegance.
+          </p>
+        </div>
       </section>
 
       {/* Brand Story */}
-      <section className="grid md:grid-cols-2">
-        <div className="relative min-h-[420px] md:min-h-[650px]">
+      <section className="grid bg-[#E9E1D5] md:grid-cols-2">
+        {/* Image */}
+        <div className="relative min-h-[380px] overflow-hidden sm:min-h-[480px] md:min-h-[650px]">
           <Image
             src="https://naarangicrafts.store/cdn/shop/files/naarangi_hero_saree.jpg?v=1775494305&width=3840"
             alt="Traditional Indian saree displayed in an elegant setting"
             fill
             unoptimized
             priority
-            className="object-cover"
+            className="object-cover object-center"
             sizes="(max-width: 768px) 100vw, 50vw"
           />
+
+          <div className="absolute inset-0 bg-gradient-to-t from-[#292820]/15 to-transparent" />
         </div>
 
-        <div className="flex flex-col justify-center px-7 py-16 md:px-16 lg:px-24">
-          <p className="mb-4 text-[10px] tracking-[0.3em] text-[#B89A65]">
+        {/* Story */}
+        <div className="flex flex-col justify-center px-7 py-16 sm:px-12 sm:py-20 md:px-14 lg:px-20 xl:px-24">
+          <p className="mb-5 text-[9px] tracking-[0.3em] text-[#9A7948] sm:text-[10px]">
             OUR STORY
           </p>
 
-          <h2 className="font-serif text-4xl leading-tight text-[#542B31] md:text-5xl">
+          <h2 className="font-serif text-4xl leading-[1.2] text-[#542B31] sm:text-5xl">
             More Than a Saree.
             <br />
-            A Living Tradition.
+            <span className="italic">A Living Tradition.</span>
           </h2>
 
-          <div className="mt-7 space-y-5 text-sm leading-8 text-[#292820]/70">
+          <div className="mt-7 h-px w-12 bg-[#B89A65]" />
+
+          <div className="mt-7 space-y-5 text-xs leading-7 text-[#292820]/70 sm:text-sm sm:leading-8">
             <p>
               A saree is more than six yards of fabric. It carries stories,
               memories, artistry and generations of Indian heritage.
@@ -104,60 +119,87 @@ export default function AboutPage() {
       </section>
 
       {/* Philosophy */}
-      <section className="px-5 py-20 text-center md:px-10 md:py-28">
-        <p className="mb-4 text-[10px] tracking-[0.3em] text-[#B89A65]">
-          WHAT WE BELIEVE IN
-        </p>
+      <section className="px-5 py-20 sm:py-24 md:px-10 md:py-32">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center">
+            <p className="mb-5 text-[9px] tracking-[0.3em] text-[#B89A65] sm:text-[10px]">
+              WHAT WE BELIEVE IN
+            </p>
 
-        <h2 className="font-serif text-4xl text-[#542B31] md:text-6xl">
-          Our Philosophy
-        </h2>
+            <h2 className="font-serif text-4xl text-[#542B31] sm:text-5xl md:text-6xl">
+              Our Philosophy
+            </h2>
 
-        <p className="mx-auto mt-5 max-w-xl text-sm leading-8 text-[#292820]/65">
-          Thoughtful design, timeless beauty and an appreciation for
-          the artistry and stories behind Indian textiles.
-        </p>
+            <div className="mx-auto mt-6 h-px w-12 bg-[#B89A65]" />
 
-        <div className="mx-auto mt-16 grid max-w-[1200px] gap-12 md:grid-cols-3">
-          {philosophy.map((item) => (
-            <div
-              key={item.number}
-              className="border-t border-[#B89A65]/50 pt-7"
-            >
-              <p className="font-serif text-3xl text-[#B89A65]">
-                {item.number}
-              </p>
+            <p className="mx-auto mt-6 max-w-xl text-xs leading-7 text-[#292820]/65 sm:text-sm sm:leading-8">
+              Thoughtful design, timeless beauty and an appreciation
+              for the artistry and stories behind Indian textiles.
+            </p>
+          </div>
 
-              <h3 className="mt-5 font-serif text-2xl text-[#542B31]">
-                {item.title}
-              </h3>
+          <div className="mt-14 grid gap-10 md:mt-20 md:grid-cols-3 md:gap-8">
+            {philosophy.map((item) => (
+              <article
+                key={item.number}
+                className="group border-t border-[#B89A65]/50 pt-7 transition-colors duration-300 hover:border-[#542B31]"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-serif text-3xl text-[#B89A65]">
+                    {item.number}
+                  </span>
 
-              <p className="mx-auto mt-4 max-w-xs text-sm leading-7 text-[#292820]/65">
-                {item.description}
-              </p>
-            </div>
-          ))}
+                  <span className="h-px w-8 bg-[#B89A65]/50 transition-all duration-300 group-hover:w-14 group-hover:bg-[#542B31]" />
+                </div>
+
+                <h3 className="mt-7 font-serif text-2xl text-[#542B31] sm:text-3xl">
+                  {item.title}
+                </h3>
+
+                <p className="mt-4 max-w-sm text-xs leading-7 text-[#292820]/65 sm:text-sm sm:leading-8">
+                  {item.description}
+                </p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* Closing Banner */}
-      <section className="bg-[#542B31] px-5 py-20 text-center text-[#F7F2E9] md:py-28">
-        <p className="mb-4 text-[10px] tracking-[0.3em] text-[#B89A65]">
-          VASUNDHARA
-        </p>
+      <section className="relative overflow-hidden bg-[#542B31] px-5 py-20 text-center text-[#F7F2E9] sm:py-24 md:py-32">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-28 -top-28 h-72 w-72 rounded-full border border-white/10 md:h-96 md:w-96"
+        />
 
-        <h2 className="font-serif text-4xl leading-tight md:text-6xl">
-          Elegance Woven
-          <br />
-          in Every Thread.
-        </h2>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full border border-[#B89A65]/20"
+        />
 
-        <div className="mt-9 flex justify-center">
-          <ShopNowButton
-            href="/shop"
-            label="DISCOVER THE COLLECTION"
-            className="border border-[#B89A65]"
-          />
+        <div className="relative mx-auto max-w-3xl">
+          <p className="mb-5 text-[9px] tracking-[0.35em] text-[#B89A65] sm:text-[10px]">
+            VASUNDHARA
+          </p>
+
+          <h2 className="font-serif text-4xl leading-[1.2] sm:text-5xl md:text-7xl">
+            Elegance Woven
+            <br />
+            <span className="italic text-[#D8C39B]">in Every Thread.</span>
+          </h2>
+
+          <p className="mx-auto mt-6 max-w-md text-xs leading-7 text-white/60 sm:text-sm">
+            Explore a world inspired by the beauty and artistry of
+            Indian textiles.
+          </p>
+
+          <div className="mt-9 flex justify-center">
+            <ShopNowButton
+              href="/shop"
+              label="DISCOVER THE COLLECTION"
+              className="border border-[#B89A65]"
+            />
+          </div>
         </div>
       </section>
 

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { useCart } from "@/context/CartContext";
@@ -18,23 +19,54 @@ type CheckoutFormData = {
   pincode: string;
 };
 
+type OrderApiResponse = {
+  success?: boolean;
+  order?: {
+    order_id?: string;
+    order_number?: string;
+    subtotal?: number;
+    shipping_charge?: number;
+    total_amount?: number;
+  };
+  error?: string;
+};
+
+const initialFormData: CheckoutFormData = {
+  name: "",
+  email: "",
+  phone: "",
+  address: "",
+  city: "",
+  state: "",
+  pincode: "",
+};
+
+const inputClass =
+  "w-full border border-[#B89A65]/40 bg-[#F7F2E9]/50 px-4 py-3.5 text-sm text-[#292820] outline-none transition placeholder:text-[#292820]/35 focus:border-[#542B31] focus:bg-white/70";
+
+const labelClass =
+  "mb-2.5 block text-[9px] tracking-[0.18em] text-[#292820]/65";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export default function CheckoutPage() {
-  const { cartItems, subtotal, isLoaded } = useCart();
+  const router = useRouter();
+
+  const {
+    cartItems,
+    subtotal,
+    isLoaded,
+    clearCart,
+  } = useCart();
 
   const [step, setStep] = useState<"details" | "review">("details");
-  const [paymentMethod, setPaymentMethod] = useState("cod");
-
-  const [formData, setFormData] = useState<CheckoutFormData>({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
-  });
-
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "demo">("cod");
+  const [formData, setFormData] =
+    useState<CheckoutFormData>(initialFormData);
   const [message, setMessage] = useState("");
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [demoPaymentStage, setDemoPaymentStage] = useState(false);
 
   const hasStockIssue = cartItems.some(
     (item) =>
@@ -70,9 +102,7 @@ export default function CheckoutPage() {
     const pincode = formData.pincode.trim();
 
     if (name.length < 3) {
-      setMessage(
-        "Please enter a valid full name (at least 3 characters)."
-      );
+      setMessage("Please enter a valid full name (at least 3 characters).");
       return;
     }
 
@@ -82,9 +112,7 @@ export default function CheckoutPage() {
     }
 
     if (!/^[6-9]\d{9}$/.test(phone)) {
-      setMessage(
-        "Please enter a valid 10-digit Indian mobile number."
-      );
+      setMessage("Please enter a valid 10-digit Indian mobile number.");
       return;
     }
 
@@ -115,15 +143,127 @@ export default function CheckoutPage() {
 
     setStep("review");
     setMessage("");
+    setDemoPaymentStage(false);
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleEditDetails() {
+    if (isPlacingOrder) return;
+
     setStep("details");
     setMessage("");
+    setDemoPaymentStage(false);
 
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handlePaymentMethodChange(method: "cod" | "demo") {
+    setPaymentMethod(method);
+    setDemoPaymentStage(false);
+    setMessage("");
+  }
+
+  function handleDemoPaymentResult(status: "success" | "failure") {
+    router.push(
+      `/order-confirmation?payment=demo&status=${status}`
+    );
+  }
+
+  async function handlePlaceOrder() {
+    if (isPlacingOrder) return;
+
+    if (cartItems.length === 0) {
+      setMessage("Your shopping bag is empty.");
+      return;
+    }
+
+    if (hasStockIssue) {
+      setMessage(
+        "Some products have stock issues. Please review your shopping bag."
+      );
+      return;
+    }
+
+    // Online demo payment is only a simulation.
+    // It does not create a database order or deduct inventory.
+    if (paymentMethod === "demo") {
+      setDemoPaymentStage(true);
+      setMessage("");
+      return;
+    }
+
+    // Preview products cannot be placed as real Supabase orders.
+    const hasInvalidProductId = cartItems.some(
+      (item) => !UUID_REGEX.test(item.product.id)
+    );
+
+    if (hasInvalidProductId) {
+      setMessage(
+        "These are preview products and cannot be ordered. Please use products loaded from the live store inventory."
+      );
+      return;
+    }
+
+    setIsPlacingOrder(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          customer: {
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            address: formData.address,
+            city: formData.city,
+            state: formData.state,
+            pincode: formData.pincode,
+          },
+          items: cartItems.map((item) => ({
+            productId: item.product.id,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+
+      const result =
+        (await response.json()) as OrderApiResponse;
+
+      if (
+        !response.ok ||
+        !result.success ||
+        !result.order?.order_number
+      ) {
+        throw new Error(
+          result.error ||
+            "We couldn't place your order. Please try again."
+        );
+      }
+
+      const orderNumber = result.order.order_number;
+
+      // Clear the cart only after the server confirms success.
+      clearCart();
+
+      router.push(
+        `/order-confirmation?order=${encodeURIComponent(orderNumber)}`
+      );
+    } catch (error) {
+      console.error("Order placement failed:", error);
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+
+      setIsPlacingOrder(false);
+    }
   }
 
   if (!isLoaded) {
@@ -132,8 +272,8 @@ export default function CheckoutPage() {
         <Header />
 
         <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-xs tracking-widest text-[#542B31]">
-            LOADING CHECKOUT...
+          <p className="text-[10px] tracking-[0.25em] text-[#542B31]">
+            PREPARING YOUR CHECKOUT...
           </p>
         </div>
 
@@ -148,17 +288,22 @@ export default function CheckoutPage() {
         <Header />
 
         <section className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-5 text-center">
-          <h1 className="font-serif text-4xl text-[#542B31]">
+          <p className="mb-4 text-[9px] tracking-[0.25em] text-[#B89A65]">
+            YOUR JOURNEY BEGINS HERE
+          </p>
+
+          <h1 className="font-serif text-3xl text-[#542B31] sm:text-4xl">
             Your bag is empty.
           </h1>
 
-          <p className="mt-4 text-sm text-[#292820]/60">
-            Add your favourite sarees before proceeding to checkout.
+          <p className="mt-4 max-w-sm text-xs leading-6 text-[#292820]/60 sm:text-sm">
+            Discover thoughtfully selected sarees and find the piece
+            that speaks to you.
           </p>
 
           <Link
             href="/shop"
-            className="mt-7 bg-[#542B31] px-7 py-4 text-[10px] tracking-widest text-white"
+            className="mt-8 bg-[#542B31] px-8 py-4 text-[9px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23]"
           >
             EXPLORE COLLECTION →
           </Link>
@@ -173,10 +318,10 @@ export default function CheckoutPage() {
     <main className="min-h-screen bg-[#F7F2E9]">
       <Header />
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:px-10 md:py-20">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-16">
         {/* Page Heading */}
-        <div className="mb-10 text-center sm:mb-14">
-          <p className="mb-3 text-[10px] tracking-[0.3em] text-[#B89A65]">
+        <div className="mb-10 text-center sm:mb-12">
+          <p className="mb-3 text-[9px] tracking-[0.3em] text-[#B89A65] sm:text-[10px]">
             ALMOST YOURS
           </p>
 
@@ -184,40 +329,46 @@ export default function CheckoutPage() {
             Checkout
           </h1>
 
-          <p className="mt-4 text-sm text-[#292820]/60">
+          <p className="mt-3 text-xs text-[#292820]/60 sm:mt-4 sm:text-sm">
             {step === "details"
-              ? "Complete your delivery details to continue."
-              : "Review your details before proceeding."}
+              ? "A few details before your selection finds its way to you."
+              : "Take a final look at your delivery details and selection."}
           </p>
         </div>
 
-        {/* Checkout Progress */}
-        <div className="mx-auto mb-10 flex max-w-md items-center justify-center">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#542B31] text-xs text-white">
+        {/* Progress */}
+        <div className="mx-auto mb-10 flex max-w-sm items-center sm:mb-14">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#542B31] text-[11px] text-white">
               1
             </span>
 
-            <span className="text-[9px] tracking-widest text-[#542B31] sm:text-[10px]">
+            <span className="text-[9px] tracking-[0.15em] text-[#542B31] sm:text-[10px]">
               DETAILS
             </span>
           </div>
 
-          <div className="mx-4 h-px flex-1 bg-[#B89A65]/50" />
+          <div
+            className={`mx-3 h-px flex-1 transition-colors ${
+              step === "review"
+                ? "bg-[#542B31]"
+                : "bg-[#B89A65]/40"
+            }`}
+          />
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2.5">
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-[11px] transition-colors ${
                 step === "review"
                   ? "bg-[#542B31] text-white"
-                  : "border border-[#B89A65] text-[#292820]/50"
+                  : "border border-[#B89A65]/60 text-[#292820]/50"
               }`}
             >
               2
             </span>
 
             <span
-              className={`text-[9px] tracking-widest sm:text-[10px] ${
+              className={`text-[9px] tracking-[0.15em] sm:text-[10px] ${
                 step === "review"
                   ? "text-[#542B31]"
                   : "text-[#292820]/50"
@@ -228,23 +379,32 @@ export default function CheckoutPage() {
           </div>
         </div>
 
-        <div className="grid items-start gap-10 lg:grid-cols-[1fr_380px] lg:gap-14">
-          {/* LEFT SIDE */}
-          <div>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
+          {/* Main Checkout Content */}
+          <div className="min-w-0">
             {step === "details" ? (
-              <form onSubmit={handleSubmit} className="space-y-9">
-                {/* Contact Information */}
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <h2 className="font-serif text-2xl text-[#542B31]">
-                    01. Contact Information
-                  </h2>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Contact */}
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <div className="flex items-start gap-4">
+                    <span className="font-serif text-sm text-[#B89A65]">
+                      01
+                    </span>
+
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#542B31]">
+                        Contact Information
+                      </h2>
+
+                      <p className="mt-1 text-[10px] text-[#292820]/50">
+                        Where we can reach you about your order.
+                      </p>
+                    </div>
+                  </div>
 
                   <div className="mt-7 grid gap-5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <label
-                        htmlFor="name"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="name" className={labelClass}>
                         FULL NAME *
                       </label>
 
@@ -258,15 +418,12 @@ export default function CheckoutPage() {
                         minLength={3}
                         autoComplete="name"
                         placeholder="Enter your full name"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="email"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="email" className={labelClass}>
                         EMAIL ADDRESS *
                       </label>
 
@@ -279,15 +436,12 @@ export default function CheckoutPage() {
                         required
                         autoComplete="email"
                         placeholder="you@example.com"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="phone"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="phone" className={labelClass}>
                         PHONE NUMBER *
                       </label>
 
@@ -299,28 +453,38 @@ export default function CheckoutPage() {
                         onChange={handleChange}
                         required
                         autoComplete="tel"
+                        inputMode="numeric"
                         pattern="[6-9][0-9]{9}"
                         maxLength={10}
                         placeholder="10-digit mobile number"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        className={inputClass}
                       />
                     </div>
                   </div>
-                </div>
+                </section>
 
-                {/* Delivery Address */}
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <h2 className="font-serif text-2xl text-[#542B31]">
-                    02. Delivery Address
-                  </h2>
+                {/* Address */}
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <div className="flex items-start gap-4">
+                    <span className="font-serif text-sm text-[#B89A65]">
+                      02
+                    </span>
+
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#542B31]">
+                        Delivery Address
+                      </h2>
+
+                      <p className="mt-1 text-[10px] text-[#292820]/50">
+                        Tell us where your order should arrive.
+                      </p>
+                    </div>
+                  </div>
 
                   <div className="mt-7 grid gap-5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <label
-                        htmlFor="address"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
-                        STREET ADDRESS *
+                      <label htmlFor="address" className={labelClass}>
+                        HOUSE / STREET ADDRESS *
                       </label>
 
                       <textarea
@@ -332,16 +496,13 @@ export default function CheckoutPage() {
                         minLength={10}
                         autoComplete="street-address"
                         rows={3}
-                        placeholder="House number, street, area..."
-                        className="w-full resize-none border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        placeholder="House number, street, area, landmark..."
+                        className={`${inputClass} resize-none`}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="city"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="city" className={labelClass}>
                         CITY *
                       </label>
 
@@ -354,16 +515,13 @@ export default function CheckoutPage() {
                         required
                         minLength={2}
                         autoComplete="address-level2"
-                        placeholder="City"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        placeholder="Enter city"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="state"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="state" className={labelClass}>
                         STATE *
                       </label>
 
@@ -376,16 +534,13 @@ export default function CheckoutPage() {
                         required
                         minLength={2}
                         autoComplete="address-level1"
-                        placeholder="State"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        placeholder="Enter state"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="pincode"
-                        className="mb-2 block text-[10px] tracking-widest text-[#292820]/70"
-                      >
+                      <label htmlFor="pincode" className={labelClass}>
                         PIN CODE *
                       </label>
 
@@ -401,78 +556,171 @@ export default function CheckoutPage() {
                         pattern="[0-9]{6}"
                         maxLength={6}
                         placeholder="6-digit PIN code"
-                        className="w-full border border-[#B89A65]/40 bg-transparent px-4 py-3 text-sm outline-none focus:border-[#542B31]"
+                        className={inputClass}
                       />
                     </div>
                   </div>
-                </div>
+                </section>
 
                 {/* Delivery Method */}
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <h2 className="font-serif text-2xl text-[#542B31]">
-                    03. Delivery Method
-                  </h2>
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <div className="flex items-start gap-4">
+                    <span className="font-serif text-sm text-[#B89A65]">
+                      03
+                    </span>
 
-                  <div className="mt-6 border border-[#B89A65] bg-[#F7F2E9] p-5">
-                    <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#542B31]">
+                        Delivery Method
+                      </h2>
+
+                      <p className="mt-1 text-[10px] text-[#292820]/50">
+                        Your delivery preference.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 border border-[#B89A65]/50 bg-[#F7F2E9]/60 p-5">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-medium text-[#542B31]">
                           Standard Delivery
                         </p>
 
-                        <p className="mt-2 text-xs text-[#292820]/60">
-                          Delivery details will be confirmed after backend integration.
+                        <p className="mt-2 max-w-sm text-[10px] leading-5 text-[#292820]/55">
+                          Shipping is set to ₹0 for this portfolio demo.
+                          Courier charges and delivery estimates are not
+                          connected yet.
                         </p>
                       </div>
 
-                      <span className="text-xs text-[#542B31]">
-                        FREE*
+                      <span className="shrink-0 text-[9px] tracking-wider text-[#B89A65]">
+                        STANDARD
                       </span>
                     </div>
                   </div>
-                </div>
+                </section>
 
-                {/* Payment Method */}
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <h2 className="font-serif text-2xl text-[#542B31]">
-                    04. Payment Method
-                  </h2>
-
-                  <label className="mt-6 flex cursor-pointer items-start gap-4 border border-[#B89A65] bg-[#F7F2E9] p-5">
-                    <input
-                      type="radio"
-                      name="payment"
-                      value="cod"
-                      checked={paymentMethod === "cod"}
-                      onChange={(e) =>
-                        setPaymentMethod(e.target.value)
-                      }
-                      className="mt-1 accent-[#542B31]"
-                    />
-
-                    <span>
-                      <span className="block text-sm font-medium text-[#542B31]">
-                        Cash on Delivery
-                      </span>
-
-                      <span className="mt-2 block text-xs leading-5 text-[#292820]/60">
-                        Demo payment selection. Actual payment processing is not enabled.
-                      </span>
+                {/* Payment */}
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <div className="flex items-start gap-4">
+                    <span className="font-serif text-sm text-[#B89A65]">
+                      04
                     </span>
-                  </label>
-                </div>
+
+                    <div>
+                      <h2 className="font-serif text-2xl text-[#542B31]">
+                        Payment Method
+                      </h2>
+
+                      <p className="mt-1 text-[10px] text-[#292820]/50">
+                        Select your preferred payment option.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 space-y-3">
+                    <label
+                      className={`flex cursor-pointer items-start gap-4 border p-5 transition ${
+                        paymentMethod === "cod"
+                          ? "border-[#542B31]/50 bg-[#F7F2E9]/60"
+                          : "border-[#B89A65]/35 hover:bg-white/60"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="payment"
+                        value="cod"
+                        checked={paymentMethod === "cod"}
+                        onChange={() =>
+                          handlePaymentMethodChange("cod")
+                        }
+                        className="mt-1 accent-[#542B31]"
+                      />
+
+                      <span>
+                        <span className="block text-sm font-medium text-[#542B31]">
+                          Cash on Delivery
+                        </span>
+
+                        <span className="mt-2 block text-[10px] leading-5 text-[#292820]/55">
+                          Place a demo COD order. No online payment is
+                          collected through this portfolio project.
+                        </span>
+                      </span>
+                    </label>
+
+                    <label
+                      className={`flex cursor-pointer items-start gap-4 border p-5 transition ${
+                        paymentMethod === "demo"
+                          ? "border-[#542B31]/50 bg-[#F7F2E9]/60"
+                          : "border-[#B89A65]/35 hover:bg-white/60"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="payment"
+                        value="demo"
+                        checked={paymentMethod === "demo"}
+                        onChange={() =>
+                          handlePaymentMethodChange("demo")
+                        }
+                        className="mt-1 accent-[#542B31]"
+                      />
+
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-[#542B31]">
+                            Online Payment
+                          </span>
+
+                          <span className="border border-[#B89A65]/50 px-2 py-1 text-[8px] tracking-[0.12em] text-[#9A7744]">
+                            DEMO
+                          </span>
+                        </span>
+
+                        <span className="mt-2 block text-[10px] leading-5 text-[#292820]/55">
+                          Explore a simulated online payment experience
+                          with success and failure scenarios.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  {paymentMethod === "demo" && (
+                    <div className="mt-4 border border-[#B89A65]/30 bg-[#F7F2E9]/70 p-4">
+                      <p className="text-[10px] font-medium tracking-wide text-[#542B31]">
+                        PORTFOLIO PAYMENT SIMULATION
+                      </p>
+
+                      <p className="mt-2 text-[10px] leading-5 text-[#292820]/60">
+                        This is not connected to Razorpay or any payment
+                        gateway. No real payment will be made or collected.
+                      </p>
+                    </div>
+                  )}
+                </section>
 
                 {hasStockIssue && (
-                  <p className="text-sm text-[#542B31]">
-                    Some products have stock issues. Please return to your
-                    bag and review them.
-                  </p>
+                  <div className="border border-[#542B31]/20 bg-[#542B31]/5 p-4">
+                    <p className="text-xs leading-5 text-[#542B31]">
+                      Some products have stock issues. Please return to
+                      your shopping bag and review them before continuing.
+                    </p>
+
+                    <Link
+                      href="/cart"
+                      className="mt-2 inline-block text-[10px] tracking-widest text-[#542B31] underline underline-offset-4"
+                    >
+                      REVIEW SHOPPING BAG →
+                    </Link>
+                  </div>
                 )}
 
                 {message && (
                   <p
                     role="alert"
-                    className="border border-[#B89A65]/40 bg-white/50 p-4 text-sm text-[#542B31]"
+                    className="border border-[#542B31]/20 bg-white/60 p-4 text-xs leading-5 text-[#542B31]"
                   >
                     {message}
                   </p>
@@ -480,163 +728,263 @@ export default function CheckoutPage() {
 
                 <button
                   type="submit"
-                  disabled={hasStockIssue}
-                  className="w-full bg-[#542B31] px-6 py-5 text-xs tracking-[0.2em] text-white transition hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40"
+                  disabled={hasStockIssue || isPlacingOrder}
+                  className="w-full bg-[#542B31] px-6 py-5 text-[10px] tracking-[0.2em] text-white transition duration-300 hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40"
                 >
                   CONTINUE TO ORDER REVIEW →
                 </button>
               </form>
             ) : (
-              /* REVIEW STEP */
-              <div className="space-y-7">
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-serif text-2xl text-[#542B31]">
-                      Delivery Details
-                    </h2>
+              /* Review */
+              <div className="space-y-6">
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-[9px] tracking-[0.18em] text-[#B89A65]">
+                        DELIVERY INFORMATION
+                      </p>
+
+                      <h2 className="mt-2 font-serif text-2xl text-[#542B31]">
+                        Your Details
+                      </h2>
+                    </div>
 
                     <button
                       type="button"
                       onClick={handleEditDetails}
-                      className="text-[10px] tracking-widest text-[#542B31] underline underline-offset-4"
+                      disabled={isPlacingOrder}
+                      className="text-[9px] tracking-[0.16em] text-[#542B31] underline underline-offset-4 transition hover:text-[#B89A65] disabled:opacity-50"
                     >
-                      EDIT
+                      EDIT DETAILS
                     </button>
                   </div>
 
-                  <div className="mt-6 space-y-4 text-sm text-[#292820]/80">
+                  <div className="mt-7 grid gap-5 text-sm sm:grid-cols-2">
                     <div>
-                      <p className="text-[9px] tracking-widest text-[#B89A65]">
-                        CUSTOMER NAME
-                      </p>
-                      <p className="mt-1">{formData.name}</p>
+                      <p className={labelClass}>FULL NAME</p>
+                      <p className="text-[#292820]">{formData.name}</p>
                     </div>
 
                     <div>
-                      <p className="text-[9px] tracking-widest text-[#B89A65]">
-                        EMAIL ADDRESS
+                      <p className={labelClass}>EMAIL ADDRESS</p>
+                      <p className="break-all text-[#292820]">
+                        {formData.email}
                       </p>
-                      <p className="mt-1 break-all">{formData.email}</p>
                     </div>
 
                     <div>
-                      <p className="text-[9px] tracking-widest text-[#B89A65]">
-                        PHONE NUMBER
-                      </p>
-                      <p className="mt-1">{formData.phone}</p>
+                      <p className={labelClass}>PHONE NUMBER</p>
+                      <p className="text-[#292820]">{formData.phone}</p>
                     </div>
 
                     <div>
-                      <p className="text-[9px] tracking-widest text-[#B89A65]">
-                        DELIVERY ADDRESS
+                      <p className={labelClass}>PAYMENT METHOD</p>
+                      <p className="text-[#292820]">
+                        {paymentMethod === "cod"
+                          ? "Cash on Delivery"
+                          : "Online Payment (Demo)"}
                       </p>
-                      <p className="mt-1 leading-6">
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <p className={labelClass}>DELIVERY ADDRESS</p>
+                      <p className="leading-6 text-[#292820]">
                         {formData.address}, {formData.city},{" "}
                         {formData.state} - {formData.pincode}
                       </p>
                     </div>
-
-                    <div>
-                      <p className="text-[9px] tracking-widest text-[#B89A65]">
-                        PAYMENT METHOD
-                      </p>
-                      <p className="mt-1">
-                        {paymentMethod === "cod"
-                          ? "Cash on Delivery"
-                          : paymentMethod}
-                      </p>
-                    </div>
                   </div>
-                </div>
+                </section>
 
-                <div className="border border-[#B89A65]/40 bg-white/40 p-5 sm:p-8">
-                  <h2 className="font-serif text-2xl text-[#542B31]">
+                <section className="border border-[#B89A65]/35 bg-white/40 p-5 sm:p-8">
+                  <p className="text-[9px] tracking-[0.18em] text-[#B89A65]">
+                    YOUR SELECTION
+                  </p>
+
+                  <h2 className="mt-2 font-serif text-2xl text-[#542B31]">
                     Review Your Items
                   </h2>
 
-                  <div className="mt-6 space-y-5">
+                  <div className="mt-7 divide-y divide-[#B89A65]/25">
                     {cartItems.map((item) => (
                       <div
                         key={item.product.id}
-                        className="flex gap-4"
+                        className="flex gap-4 py-5 first:pt-0 last:pb-0"
                       >
-                        <div className="relative h-24 w-20 shrink-0 overflow-hidden bg-[#E9E1D5]">
+                        <div className="relative h-28 w-20 shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-32 sm:w-24">
                           <Image
                             src={item.product.image}
                             alt={item.product.name}
                             fill
                             unoptimized
-                            sizes="80px"
+                            sizes="96px"
                             className="object-cover"
                           />
                         </div>
 
                         <div className="flex min-w-0 flex-1 flex-col justify-center">
-                          <h3 className="font-serif text-lg text-[#542B31]">
+                          <p className="text-[8px] tracking-[0.15em] text-[#B89A65]">
+                            {item.product.categoryName}
+                          </p>
+
+                          <h3 className="mt-2 font-serif text-lg leading-snug text-[#542B31]">
                             {item.product.name}
                           </h3>
 
-                          <p className="mt-1 text-xs text-[#292820]/60">
+                          <p className="mt-2 text-xs text-[#292820]/55">
                             Quantity: {item.quantity}
                           </p>
 
-                          <p className="mt-2 text-sm text-[#292820]">
+                          <p className="mt-2 text-sm text-[#542B31]">
                             ₹
-                            {(item.product.price * item.quantity).toLocaleString(
-                              "en-IN"
-                            )}
+                            {(
+                              item.product.price * item.quantity
+                            ).toLocaleString("en-IN")}
                           </p>
                         </div>
                       </div>
                     ))}
                   </div>
-                </div>
+                </section>
+
+                {hasStockIssue && (
+                  <div className="border border-[#542B31]/20 bg-[#542B31]/5 p-4">
+                    <p className="text-xs leading-5 text-[#542B31]">
+                      Stock availability has changed. Please review your
+                      bag before proceeding.
+                    </p>
+
+                    <Link
+                      href="/cart"
+                      className="mt-2 inline-block text-[10px] tracking-widest text-[#542B31] underline underline-offset-4"
+                    >
+                      REVIEW SHOPPING BAG →
+                    </Link>
+                  </div>
+                )}
 
                 {message && (
                   <p
                     role="alert"
-                    className="border border-[#B89A65]/40 bg-white/50 p-4 text-sm text-[#542B31]"
+                    className="border border-[#542B31]/20 bg-white/60 p-4 text-xs leading-5 text-[#542B31]"
                   >
                     {message}
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleEditDetails}
-                  className="w-full border border-[#542B31] px-6 py-4 text-xs tracking-[0.2em] text-[#542B31] transition hover:bg-[#542B31] hover:text-white"
-                >
-                  ← BACK TO EDIT DETAILS
-                </button>
+                {!demoPaymentStage ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleEditDetails}
+                      disabled={isPlacingOrder}
+                      className="w-full border border-[#542B31]/60 px-6 py-4 text-[9px] tracking-[0.18em] text-[#542B31] transition hover:bg-[#542B31] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      ← BACK TO DELIVERY DETAILS
+                    </button>
 
-                <button
-                  type="button"
-                  disabled
-                  className="w-full cursor-not-allowed bg-[#292820]/40 px-6 py-5 text-xs tracking-[0.2em] text-white"
-                  title="Order placement will be enabled after backend integration"
-                >
-                  PLACE ORDER — COMING SOON
-                </button>
+                    <button
+                      type="button"
+                      onClick={handlePlaceOrder}
+                      disabled={hasStockIssue || isPlacingOrder}
+                      aria-busy={isPlacingOrder}
+                      className="w-full bg-[#542B31] px-6 py-5 text-[10px] tracking-[0.2em] text-white transition duration-300 hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40"
+                    >
+                      {isPlacingOrder
+                        ? "PLACING YOUR ORDER..."
+                        : paymentMethod === "cod"
+                          ? "PLACE COD ORDER — CONFIRM PURCHASE"
+                          : "CONTINUE TO DEMO PAYMENT →"}
+                    </button>
 
-                <p className="text-center text-[10px] leading-5 text-[#292820]/50">
-                  DEMO CHECKOUT · NO ORDER HAS BEEN PLACED.
-                </p>
+                    <p className="text-center text-[9px] tracking-[0.12em] text-[#292820]/50">
+                      {paymentMethod === "cod"
+                        ? "COD DEMO ORDER · NO ONLINE PAYMENT IS COLLECTED."
+                        : "PAYMENT SIMULATION ONLY · NO REAL TRANSACTION."}
+                    </p>
+                  </>
+                ) : (
+                  <section className="border border-[#B89A65]/40 bg-white/60 p-5 sm:p-7">
+                    <p className="text-[9px] tracking-[0.2em] text-[#B89A65]">
+                      ONLINE PAYMENT · DEMO MODE
+                    </p>
+
+                    <h2 className="mt-3 font-serif text-2xl text-[#542B31]">
+                      Simulate Payment
+                    </h2>
+
+                    <p className="mt-3 text-xs leading-6 text-[#292820]/60">
+                      Choose an outcome to preview how an online payment
+                      experience may respond. These actions do not contact
+                      a payment gateway or process money.
+                    </p>
+
+                    <div className="mt-6 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDemoPaymentResult("success")
+                        }
+                        className="w-full bg-[#542B31] px-5 py-4 text-[9px] tracking-[0.17em] text-white transition hover:bg-[#3D1E23]"
+                      >
+                        SIMULATE SUCCESSFUL PAYMENT →
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDemoPaymentResult("failure")
+                        }
+                        className="w-full border border-[#542B31]/50 px-5 py-4 text-[9px] tracking-[0.17em] text-[#542B31] transition hover:bg-[#542B31] hover:text-white"
+                      >
+                        SIMULATE FAILED PAYMENT
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDemoPaymentStage(false);
+                          setMessage("");
+                        }}
+                        className="w-full px-5 py-3 text-[9px] tracking-[0.15em] text-[#292820]/60 transition hover:text-[#542B31]"
+                      >
+                        ← BACK TO PAYMENT OPTIONS
+                      </button>
+                    </div>
+
+                    <p className="mt-5 border-t border-[#B89A65]/25 pt-4 text-[9px] leading-5 text-[#292820]/50">
+                      DEMO ONLY · NO MONEY COLLECTED · NO ORDER CREATED ·
+                      INVENTORY UNCHANGED.
+                    </p>
+                  </section>
+                )}
               </div>
             )}
           </div>
 
-          {/* RIGHT SIDE: ORDER SUMMARY */}
-          <aside className="h-fit border border-[#B89A65]/40 bg-white/40 p-5 sm:p-7 lg:sticky lg:top-8">
-            <h2 className="font-serif text-2xl text-[#542B31]">
-              Your Order
+          {/* Order Summary */}
+          <aside className="h-fit border border-[#B89A65]/40 bg-white/45 p-5 sm:p-7 lg:sticky lg:top-8">
+            <p className="text-[9px] tracking-[0.22em] text-[#B89A65]">
+              VASUNDHARA
+            </p>
+
+            <h2 className="mt-2 font-serif text-2xl text-[#542B31]">
+              Order Summary
             </h2>
 
-            <div className="mt-7 space-y-5">
+            <p className="mt-1 text-[10px] text-[#292820]/50">
+              {cartItems.length}{" "}
+              {cartItems.length === 1 ? "product" : "products"} ·{" "}
+              {cartItems.reduce(
+                (total, item) => total + item.quantity,
+                0
+              )}{" "}
+              pieces
+            </p>
+
+            <div className="mt-7 max-h-[360px] space-y-5 overflow-y-auto pr-1">
               {cartItems.map((item) => (
-                <div
-                  key={item.product.id}
-                  className="flex gap-4"
-                >
+                <div key={item.product.id} className="flex gap-3">
                   <div className="relative h-20 w-16 shrink-0 overflow-hidden bg-[#E9E1D5]">
                     <Image
                       src={item.product.image}
@@ -649,54 +997,61 @@ export default function CheckoutPage() {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-serif text-base text-[#542B31]">
+                    <h3 className="font-serif text-base leading-snug text-[#542B31]">
                       {item.product.name}
                     </h3>
 
-                    <p className="mt-1 text-xs text-[#292820]/60">
-                      Quantity: {item.quantity}
+                    <p className="mt-1 text-[10px] text-[#292820]/55">
+                      Qty: {item.quantity}
                     </p>
 
-                    <p className="mt-2 text-sm text-[#292820]">
+                    <p className="mt-2 text-xs text-[#292820]">
                       ₹
-                      {(item.product.price * item.quantity).toLocaleString(
-                        "en-IN"
-                      )}
+                      {(
+                        item.product.price * item.quantity
+                      ).toLocaleString("en-IN")}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="my-6 border-t border-[#B89A65]/40" />
+            <div className="my-6 border-t border-[#B89A65]/35" />
 
-            <div className="flex justify-between text-sm text-[#292820]/70">
+            <div className="flex justify-between gap-3 text-xs text-[#292820]/65">
               <span>Subtotal</span>
-              <span>₹{subtotal.toLocaleString("en-IN")}</span>
-            </div>
-
-            <div className="mt-4 flex justify-between text-sm text-[#292820]/70">
-              <span>Shipping</span>
-              <span>FREE*</span>
-            </div>
-
-            <div className="my-6 border-t border-[#B89A65]/40" />
-
-            <div className="flex justify-between gap-3 font-medium text-[#542B31]">
-              <span>Estimated Total</span>
               <span className="shrink-0">
                 ₹{subtotal.toLocaleString("en-IN")}
               </span>
             </div>
 
-            <p className="mt-5 text-[10px] leading-5 text-[#292820]/50">
-              *Free shipping is illustrative demo content. Final shipping
-              charges will be configured during backend integration.
+            <div className="mt-4 flex justify-between gap-3 text-xs text-[#292820]/65">
+              <span>Shipping</span>
+              <span className="text-right text-[10px]">
+                ₹0 (demo)
+              </span>
+            </div>
+
+            <div className="my-6 border-t border-[#B89A65]/35" />
+
+            <div className="flex justify-between gap-3">
+              <span className="text-sm font-medium text-[#542B31]">
+                Estimated Total
+              </span>
+
+              <span className="shrink-0 text-base font-medium tabular-nums text-[#542B31]">
+                ₹{subtotal.toLocaleString("en-IN")}
+              </span>
+            </div>
+
+            <p className="mt-5 text-[9px] leading-5 text-[#292820]/50">
+              Shipping is set to ₹0 for this demo. Taxes and courier
+              charges are not configured.
             </p>
 
             <Link
               href="/cart"
-              className="mt-6 block text-center text-[10px] tracking-widest text-[#542B31] underline underline-offset-4"
+              className="mt-6 block border-t border-[#B89A65]/30 pt-5 text-center text-[9px] tracking-[0.16em] text-[#542B31] transition hover:text-[#B89A65]"
             >
               ← EDIT SHOPPING BAG
             </Link>

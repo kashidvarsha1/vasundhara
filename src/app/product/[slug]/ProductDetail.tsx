@@ -24,13 +24,11 @@ export default function ProductDetail() {
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
-  // Reset quantity when product changes
   useEffect(() => {
     setQuantity(1);
     setAdded(false);
   }, [params.slug]);
 
-  // Keep quantity within the latest available stock
   useEffect(() => {
     if (!product) return;
 
@@ -74,6 +72,13 @@ export default function ProductDetail() {
   const isOutOfStock = product.stock <= 0;
   const isMaxQuantity = quantity >= product.stock;
 
+  // Keep more space above the model for these two product images.
+  const imagePosition =
+    product.slug === "earth-and-elegance" ||
+    product.slug === "royal-banarasi-silk"
+      ? "object-[center_15%]"
+      : "object-center";
+
   const handleAddToBag = () => {
     if (isOutOfStock || quantity > product.stock) return;
 
@@ -85,7 +90,6 @@ export default function ProductDetail() {
     }, 2000);
   };
 
-  // Shop Now: Add product to cart and navigate to cart page
   const handleShopNow = () => {
     if (isOutOfStock || quantity > product.stock) return;
 
@@ -113,7 +117,7 @@ export default function ProductDetail() {
             priority
             unoptimized
             sizes="(max-width: 768px) 100vw, 50vw"
-            className="object-cover"
+            className={`object-cover ${imagePosition}`}
           />
 
           <div className="absolute left-4 top-4 z-10">
@@ -235,7 +239,7 @@ export default function ProductDetail() {
                 : "ADD TO BAG"}
           </button>
 
-          {/* Reusable Shop Now Button */}
+          {/* Shop Now */}
           <ShopNowButton
             href="/cart"
             label="SHOP NOW"

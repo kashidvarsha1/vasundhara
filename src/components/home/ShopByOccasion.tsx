@@ -1,6 +1,5 @@
 
 import Link from "next/link";
-import ShopNowButton from "@/components/ui/ShopNowButton";
 
 const occasions = [
   {
@@ -9,6 +8,8 @@ const occasions = [
     image:
       "https://rajyalakshmi.co.in/cdn/shop/files/RL3rdApr24_2599copy_530x%402x.jpg?v=1714385665",
     href: "/shop?category=banarasi",
+    number: "01",
+    imagePosition: "center 35%",
   },
   {
     name: "Festive",
@@ -16,6 +17,8 @@ const occasions = [
     image:
       "https://mokshaaworld.com/cdn/shop/files/I99A5094.jpg?v=1766169746&width=4154",
     href: "/shop?category=paithani",
+    number: "02",
+    imagePosition: "center 35%",
   },
   {
     name: "Everyday",
@@ -23,82 +26,88 @@ const occasions = [
     image:
       "https://thedoriastudio.com/cdn/shop/files/RajwadaPushp.png?v=1769871137&width=1066",
     href: "/shop?category=handloom",
+    number: "03",
+    imagePosition: "center",
   },
 ];
 
 export default function ShopByOccasion() {
   return (
-    <section className="bg-[#F7F2E9] px-5 py-16 md:px-10 md:py-20">
+    <section className="bg-[#F7F2E9] px-4 py-14 sm:px-5 sm:py-16 md:px-10 md:py-20">
       <div className="mx-auto max-w-[1440px]">
 
         {/* Section Heading */}
-        <div className="mb-10 text-center">
-          <p className="mb-3 text-[10px] tracking-[0.3em] text-[#B89A65]">
+        <div className="mb-9 text-center sm:mb-12">
+          <p className="mb-3 text-[9px] tracking-[0.3em] text-[#B89A65] sm:text-[10px]">
             FIND YOUR PERFECT DRAPE
           </p>
 
-          <h2 className="font-serif text-5xl text-[#542B31] md:text-6xl">
+          <h2 className="font-serif text-[40px] leading-tight text-[#542B31] sm:text-5xl md:text-6xl">
             Shop by Occasion
           </h2>
 
-          <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-[#292820]/70">
+          <p className="mx-auto mt-4 max-w-md text-[13px] leading-6 text-[#292820]/70 sm:text-sm sm:leading-7">
             From special celebrations to everyday moments,
             find a saree for every story.
           </p>
         </div>
 
         {/* Occasion Cards */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 md:gap-6">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-3 lg:gap-6">
           {occasions.map((occasion) => (
-            <div
+            <Link
               key={occasion.name}
-              className="group relative"
+              href={occasion.href}
+              aria-label={`Explore ${occasion.name} sarees`}
+              className="group relative block"
             >
               <div className="relative aspect-[4/5] overflow-hidden bg-[#E9E1D5]">
 
                 {/* Occasion Image */}
-                <Link
-                  href={occasion.href}
-                  aria-label={`Explore ${occasion.name} sarees`}
-                  className="absolute inset-0 z-0"
-                >
-                  <div
-                    role="img"
-                    aria-label={`${occasion.name} saree collection`}
-                    className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
-                    style={{
-                      backgroundImage: `url("${occasion.image}")`,
-                    }}
-                  />
+                <div
+                  role="img"
+                  aria-label={`${occasion.name} saree collection`}
+                  className="absolute inset-0 bg-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  style={{
+                    backgroundImage: `url("${occasion.image}")`,
+                    backgroundPosition: occasion.imagePosition,
+                  }}
+                />
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                </Link>
+                {/* Image Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1C1513]/80 via-[#1C1513]/15 to-transparent transition-opacity duration-500 group-hover:from-[#1C1513]/85" />
+
+                {/* Card Number */}
+                <p className="absolute right-5 top-5 text-[9px] tracking-[0.2em] text-white/80">
+                  {occasion.number} / 03
+                </p>
 
                 {/* Occasion Content */}
-                <div className="pointer-events-none absolute bottom-0 left-0 z-10 w-full p-6 text-white md:p-8">
-                  <p className="mb-2 text-[9px] tracking-[0.25em] text-white/80">
+                <div className="absolute bottom-0 left-0 w-full p-5 text-white sm:p-4 md:p-6 lg:p-8">
+
+                  <p className="mb-3 text-[8px] tracking-[0.25em] text-[#E5C99A] sm:text-[9px]">
                     {occasion.subtitle}
                   </p>
 
-                  <h3 className="font-serif text-4xl md:text-5xl">
+                  <h3 className="font-serif text-[38px] leading-none sm:text-3xl md:text-4xl lg:text-5xl">
                     {occasion.name}
                   </h3>
 
-                  <p className="mt-3 text-[10px] tracking-[0.2em]">
-                    EXPLORE EDIT
-                  </p>
-                </div>
+                  <div className="mt-5 flex items-center gap-3">
+                    <span className="text-[9px] tracking-[0.2em] text-white">
+                      EXPLORE EDIT
+                    </span>
 
-                {/* Shop Now Button - Bottom Right */}
-                <div className="absolute bottom-3 right-3 z-20 md:bottom-5 md:right-5">
-                  <ShopNowButton
-                    href={occasion.href}
-                    className="w-auto"
-                  />
-                </div>
+                    <span className="h-px w-8 bg-[#B89A65] transition-all duration-500 group-hover:w-14" />
+                    
+                    <span className="text-sm transition-transform duration-500 group-hover:translate-x-1">
+                      →
+                    </span>
+                  </div>
 
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>

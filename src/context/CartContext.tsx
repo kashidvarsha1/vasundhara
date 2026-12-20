@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -25,6 +26,7 @@ type CartContextType = {
   addToCart: (product: Product, quantity?: number) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
+  clearCart: () => void;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -52,7 +54,8 @@ function validateCart(
       !savedProduct ||
       typeof savedProduct.id !== "string" ||
       typeof savedQuantity !== "number" ||
-      !Number.isFinite(savedQuantity)
+      !Number.isFinite(savedQuantity) ||
+      savedQuantity < 1
     ) {
       return validItems;
     }
@@ -66,7 +69,7 @@ function validateCart(
     }
 
     const quantity = Math.min(
-      Math.max(1, Math.floor(savedQuantity)),
+      Math.floor(savedQuantity),
       currentProduct.stock
     );
 
@@ -85,9 +88,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Load cart only after inventory has loaded.
+  const hasInitialized = useRef(false);
+
+  // Load saved cart once after inventory has loaded.
   useEffect(() => {
-    if (!inventoryLoaded) return;
+    if (!inventoryLoaded || hasInitialized.current) return;
+
+    hasInitialized.current = true;
 
     try {
       const savedCart = localStorage.getItem("vasundhara-cart");
@@ -99,43 +106,72 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Unable to load cart:", error);
-      localStorage.removeItem("vasundhara-cart");
+
+      try {
+        localStorage.removeItem("vasundhara-cart");
+      } catch (storageError) {
+        console.error("Unable to clear saved cart:", storageError);
+      }
+
       setCartItems([]);
     } finally {
       setIsLoaded(true);
     }
   }, [inventoryLoaded, products]);
 
-  // Refresh cart product details whenever inventory changes.
+  // Keep cart synchronized with the latest inventory.
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!inventoryLoaded || !isLoaded) return;
 
-    setCartItems((currentItems) =>
-      currentItems.reduce<CartItem[]>((updatedItems, item) => {
-        const latestProduct = products.find(
-          (product) => product.id === item.product.id
-        );
+    setCartItems((currentItems) => {
+      let hasChanged = false;
 
-        if (!latestProduct || latestProduct.stock <= 0) {
-          return updatedItems;
-        }
+      const updatedItems = currentItems.reduce<CartItem[]>(
+        (validItems, item) => {
+          const latestProduct = products.find(
+            (product) => product.id === item.product.id
+          );
 
-        updatedItems.push({
-          product: latestProduct,
-          quantity: Math.min(item.quantity, latestProduct.stock),
-        });
+          if (!latestProduct || latestProduct.stock <= 0) {
+            hasChanged = true;
+            return validItems;
+          }
 
-        return updatedItems;
-      }, [])
-    );
-  }, [products, isLoaded]);
+          const quantity = Math.min(
+            item.quantity,
+            latestProduct.stock
+          );
+
+          if (
+            latestProduct !== item.product ||
+            quantity !== item.quantity
+          ) {
+            hasChanged = true;
+          }
+
+          validItems.push({
+            product: latestProduct,
+            quantity,
+          });
+
+          return validItems;
+        },
+        []
+      );
+
+      return hasChanged ? updatedItems : currentItems;
+    });
+  }, [products, inventoryLoaded, isLoaded]);
 
   // Save cart whenever it changes.
   useEffect(() => {
     if (!isLoaded) return;
 
     try {
-      localStorage.setItem("vasundhara-cart", JSON.stringify(cartItems));
+      localStorage.setItem(
+        "vasundhara-cart",
+        JSON.stringify(cartItems)
+      );
     } catch (error) {
       console.error("Unable to save cart:", error);
     }
@@ -143,7 +179,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Add product using the latest inventory data.
   const addToCart = (product: Product, quantity = 1) => {
-    if (!Number.isFinite(quantity)) return;
+    if (!inventoryLoaded || !isLoaded || !Number.isFinite(quantity)) {
+      return;
+    }
 
     const currentProduct = products.find(
       (item) => item.id === product.id
@@ -178,7 +216,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...currentItems,
         {
           product: currentProduct,
-          quantity: Math.min(requestedQuantity, currentProduct.stock),
+          quantity: Math.min(
+            requestedQuantity,
+            currentProduct.stock
+          ),
         },
       ];
     });
@@ -187,7 +228,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Remove product from cart.
   const removeFromCart = (productId: string) => {
     setCartItems((currentItems) =>
-      currentItems.filter((item) => item.product.id !== productId)
+      currentItems.filter(
+        (item) => item.product.id !== productId
+      )
     );
   };
 
@@ -204,19 +247,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const updatedQuantity = Math.min(
+      Math.floor(quantity),
+      currentProduct.stock
+    );
+
     setCartItems((currentItems) =>
       currentItems.map((item) =>
         item.product.id === productId
           ? {
               product: currentProduct,
-              quantity: Math.min(
-                Math.floor(quantity),
-                currentProduct.stock
-              ),
+              quantity: updatedQuantity,
             }
           : item
       )
     );
+  };
+
+  // Clear cart after successful order placement.
+  const clearCart = () => {
+    setCartItems([]);
   };
 
   const cartCount = cartItems.reduce(
@@ -239,6 +289,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        clearCart,
       }}
     >
       {children}

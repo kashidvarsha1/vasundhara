@@ -1,8 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -77,59 +76,88 @@ export default function AccountPage() {
     <main className="min-h-screen bg-[#F7F2E9] text-[#292820]">
       <Header />
 
-      <section className="px-5 py-16 md:px-10 md:py-24">
-        <div className="mx-auto grid max-w-[1100px] overflow-hidden border border-[#B89A65]/30 md:grid-cols-2">
+      <section className="px-4 py-12 sm:px-6 sm:py-16 md:px-10 md:py-20">
+        <div className="mx-auto grid max-w-[1100px] overflow-hidden border border-[#E9E1D5] bg-white shadow-[0_20px_70px_rgba(41,40,32,0.06)] md:grid-cols-2">
 
           {/* Brand Panel */}
-          <div className="flex min-h-[420px] flex-col justify-center bg-[#542B31] px-8 py-14 text-center text-[#F7F2E9] md:px-14">
-            <p className="text-[10px] tracking-[0.35em] text-[#B89A65]">
-              WELCOME TO VASUNDHARA
-            </p>
+          <section className="relative flex min-h-[390px] flex-col justify-between overflow-hidden bg-[#542B31] px-7 py-9 text-[#F7F2E9] sm:px-10 sm:py-12 md:min-h-[680px] md:px-12 md:py-14">
 
-            <h1 className="mt-7 font-serif text-5xl leading-tight md:text-6xl">
-              Elegance
-              <br />
-              Begins Here.
-            </h1>
+            {/* Decorative elements */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full border border-white/10"
+            />
 
-            <p className="mx-auto mt-7 max-w-sm text-sm leading-8 text-[#F7F2E9]/70">
-              Discover timeless drapes, explore beautiful collections
-              and make every occasion unforgettable.
-            </p>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10"
+            />
 
-            <div className="mx-auto mt-10 h-px w-16 bg-[#B89A65]" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full border border-[#B89A65]/20"
+            />
 
-            <p className="mt-5 font-serif text-lg text-[#B89A65]">
-              Elegance Woven in Every Thread.
-            </p>
-          </div>
+            <div className="relative z-10">
+              <p className="text-[9px] tracking-[0.3em] text-[#D8C39B]">
+                THE WORLD OF VASUNDHARA
+              </p>
+
+              <h1 className="mt-7 max-w-md font-serif text-4xl leading-[1.15] sm:text-5xl md:text-[54px]">
+                Elegance
+                <br />
+                Begins
+                <br />
+                <span className="italic text-[#D8C39B]">Here.</span>
+              </h1>
+
+              <div className="mt-7 h-px w-14 bg-[#B89A65]" />
+
+              <p className="mt-6 max-w-sm text-xs leading-7 text-white/65 sm:text-sm">
+                Discover timeless drapes, explore beautiful collections
+                and make every occasion a story worth remembering.
+              </p>
+            </div>
+
+            <div className="relative z-10 mt-12 border-t border-white/15 pt-6">
+              <p className="font-serif text-lg text-[#D8C39B] sm:text-xl">
+                Elegance Woven in Every Thread.
+              </p>
+
+              <p className="mt-3 text-[8px] tracking-[0.25em] text-white/40">
+                ROOTED IN INDIA. COMPOSED FOR THE WORLD.
+              </p>
+            </div>
+          </section>
 
           {/* Form Panel */}
-          <div className="flex flex-col justify-center bg-white/30 px-7 py-14 md:px-14">
-            <p className="text-[10px] tracking-[0.3em] text-[#B89A65]">
-              YOUR PERSONAL SPACE
-            </p>
+          <section className="flex flex-col justify-center px-6 py-12 sm:px-10 sm:py-14 md:px-12 lg:px-14">
+            <div>
+              <p className="text-[9px] tracking-[0.25em] text-[#B89A65]">
+                YOUR PERSONAL SPACE
+              </p>
 
-            <h2 className="mt-4 font-serif text-4xl text-[#542B31]">
-              {mode === "login" ? "Welcome Back" : "Create Account"}
-            </h2>
+              <h2 className="mt-4 font-serif text-3xl text-[#542B31] sm:text-4xl">
+                {mode === "login" ? "Welcome Back." : "Join Our World."}
+              </h2>
 
-            <p className="mt-3 text-sm leading-7 text-[#292820]/60">
-              {mode === "login"
-                ? "Sign in to continue your journey with us."
-                : "Join us and discover a world of timeless elegance."}
-            </p>
+              <p className="mt-3 text-xs leading-6 text-[#292820]/55 sm:text-sm">
+                {mode === "login"
+                  ? "Sign in to continue your journey with us."
+                  : "Create an account and discover timeless elegance."}
+              </p>
+            </div>
 
             {/* Mode Switch */}
-            <div className="mt-9 grid grid-cols-2 border-b border-[#B89A65]/40">
+            <div className="mt-9 grid grid-cols-2 border-b border-[#E9E1D5]">
               <button
                 type="button"
                 onClick={() => changeMode("login")}
                 aria-pressed={mode === "login"}
-                className={`pb-4 text-[10px] tracking-[0.2em] transition-colors ${
+                className={`border-b-2 pb-4 text-[9px] tracking-[0.16em] transition-colors sm:text-[10px] ${
                   mode === "login"
-                    ? "border-b-2 border-[#542B31] text-[#542B31]"
-                    : "text-[#292820]/45"
+                    ? "border-[#542B31] text-[#542B31]"
+                    : "border-transparent text-[#292820]/40 hover:text-[#542B31]"
                 }`}
               >
                 SIGN IN
@@ -139,22 +167,23 @@ export default function AccountPage() {
                 type="button"
                 onClick={() => changeMode("register")}
                 aria-pressed={mode === "register"}
-                className={`pb-4 text-[10px] tracking-[0.2em] transition-colors ${
+                className={`border-b-2 pb-4 text-[9px] tracking-[0.16em] transition-colors sm:text-[10px] ${
                   mode === "register"
-                    ? "border-b-2 border-[#542B31] text-[#542B31]"
-                    : "text-[#292820]/45"
+                    ? "border-[#542B31] text-[#542B31]"
+                    : "border-transparent text-[#292820]/40 hover:text-[#542B31]"
                 }`}
               >
                 CREATE ACCOUNT
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
               {mode === "register" && (
                 <div>
                   <label
                     htmlFor="account-name"
-                    className="mb-2 block text-[10px] tracking-widest text-[#542B31]"
+                    className="mb-2 block text-[9px] tracking-[0.16em] text-[#292820]/65"
                   >
                     FULL NAME
                   </label>
@@ -172,7 +201,7 @@ export default function AccountPage() {
                       setMessageType("");
                     }}
                     placeholder="Your full name"
-                    className="w-full border-b border-[#B89A65]/50 bg-transparent py-3 text-sm outline-none focus:border-[#542B31]"
+                    className="w-full border border-[#E9E1D5] bg-[#FCFAF6] px-4 py-3.5 text-sm outline-none transition placeholder:text-[#292820]/35 focus:border-[#B89A65] focus:bg-white"
                   />
                 </div>
               )}
@@ -180,7 +209,7 @@ export default function AccountPage() {
               <div>
                 <label
                   htmlFor="account-email"
-                  className="mb-2 block text-[10px] tracking-widest text-[#542B31]"
+                  className="mb-2 block text-[9px] tracking-[0.16em] text-[#292820]/65"
                 >
                   EMAIL ADDRESS
                 </label>
@@ -198,19 +227,19 @@ export default function AccountPage() {
                     setMessageType("");
                   }}
                   placeholder="you@example.com"
-                  className="w-full border-b border-[#B89A65]/50 bg-transparent py-3 text-sm outline-none focus:border-[#542B31]"
+                  className="w-full border border-[#E9E1D5] bg-[#FCFAF6] px-4 py-3.5 text-sm outline-none transition placeholder:text-[#292820]/35 focus:border-[#B89A65] focus:bg-white"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="account-password"
-                  className="mb-2 block text-[10px] tracking-widest text-[#542B31]"
+                  className="mb-2 block text-[9px] tracking-[0.16em] text-[#292820]/65"
                 >
                   PASSWORD
                 </label>
 
-                <div className="flex items-center border-b border-[#B89A65]/50">
+                <div className="flex items-center border border-[#E9E1D5] bg-[#FCFAF6] transition focus-within:border-[#B89A65] focus-within:bg-white">
                   <input
                     id="account-password"
                     type={showPassword ? "text" : "password"}
@@ -227,7 +256,7 @@ export default function AccountPage() {
                       setMessageType("");
                     }}
                     placeholder="Minimum 8 characters"
-                    className="w-full bg-transparent py-3 text-sm outline-none"
+                    className="min-w-0 w-full bg-transparent px-4 py-3.5 text-sm outline-none placeholder:text-[#292820]/35"
                   />
 
                   <button
@@ -235,15 +264,16 @@ export default function AccountPage() {
                     onClick={() => setShowPassword((current) => !current)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="px-2 text-[9px] tracking-widest text-[#542B31]"
+                    className="shrink-0 px-4 py-3 text-[9px] tracking-wider text-[#542B31]/65 transition hover:text-[#B89A65]"
                   >
                     {showPassword ? "HIDE" : "SHOW"}
                   </button>
                 </div>
               </div>
 
+              {/* Forgot Password */}
               {mode === "login" && (
-                <div className="text-right">
+                <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -252,20 +282,26 @@ export default function AccountPage() {
                       );
                       setMessageType("info");
                     }}
-                    className="text-[10px] text-[#542B31] underline underline-offset-4"
+                    className="text-[9px] tracking-[0.08em] text-[#542B31] underline underline-offset-4 transition hover:text-[#B89A65]"
                   >
                     FORGOT PASSWORD?
                   </button>
                 </div>
               )}
 
+              {/* Submit */}
               <button
                 type="submit"
-                className="w-full bg-[#542B31] px-6 py-4 text-[10px] tracking-[0.2em] text-[#F7F2E9] transition-colors hover:bg-[#3E2025] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65]"
+                className="group flex w-full items-center justify-center gap-3 bg-[#542B31] px-6 py-4 text-[9px] tracking-[0.2em] text-white transition-colors hover:bg-[#402126] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89A65]"
               >
                 {mode === "login" ? "SIGN IN" : "CREATE MY ACCOUNT"}
+
+                <span className="transition-transform group-hover:translate-x-1">
+                  →
+                </span>
               </button>
 
+              {/* Feedback */}
               {message && (
                 <p
                   role="status"
@@ -281,20 +317,23 @@ export default function AccountPage() {
               )}
             </form>
 
-            <p className="mt-8 text-center text-[10px] leading-5 text-[#292820]/45">
-              Portfolio demo — authentication is not connected.
-              Your details are not saved or transmitted.
-            </p>
+            {/* Demo Disclosure */}
+            <div className="mt-8 border-t border-[#E9E1D5] pt-5">
+              <p className="text-center text-[9px] leading-5 text-[#292820]/45">
+                Portfolio demonstration — authentication is not connected.
+                Your details are not saved or transmitted.
+              </p>
 
-            <div className="mt-7 text-center">
-              <Link
-                href="/shop"
-                className="text-[10px] tracking-widest text-[#542B31] underline underline-offset-4 hover:text-[#B89A65]"
-              >
-                CONTINUE SHOPPING
-              </Link>
+              <div className="mt-6 text-center">
+                <Link
+                  href="/shop"
+                  className="text-[9px] tracking-[0.16em] text-[#542B31] underline underline-offset-4 transition hover:text-[#B89A65]"
+                >
+                  CONTINUE SHOPPING
+                </Link>
+              </div>
             </div>
-          </div>
+          </section>
         </div>
       </section>
 

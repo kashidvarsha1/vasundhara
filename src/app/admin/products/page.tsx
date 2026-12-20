@@ -24,14 +24,16 @@ const emptyForm = {
   care: "",
   stock: "10",
   lowStockThreshold: "5",
+  isActive: true,
 };
 
 type FormData = typeof emptyForm;
 
 export default function AdminProductsPage() {
   const {
-    products: items,
+    adminProducts: items,
     isLoaded,
+    error: inventoryError,
     updateStock,
     addProduct,
     updateProduct,
@@ -42,6 +44,13 @@ export default function AdminProductsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormData>(emptyForm);
+
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
+  const [savingStockId, setSavingStockId] = useState<string | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const filteredProducts = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -54,23 +63,30 @@ export default function AdminProductsPage() {
   }, [items, search]);
 
   const totalStock = items.reduce(
-    (total, product) => total + product.stock,
+    (total, product) => total + Math.max(0, product.stock),
     0
   );
 
   const lowStockProducts = items.filter(
     (product) =>
+      product.isActive &&
       product.stock > 0 &&
       product.stock <= product.lowStockThreshold
   ).length;
 
   const outOfStockProducts = items.filter(
-    (product) => product.stock <= 0
+    (product) => product.isActive && product.stock <= 0
+  ).length;
+
+  const inactiveProducts = items.filter(
+    (product) => !product.isActive
   ).length;
 
   function openAddForm() {
     setEditingId(null);
     setForm(emptyForm);
+    setActionError(null);
+    setActionSuccess(null);
     setShowForm(true);
   }
 
@@ -87,19 +103,27 @@ export default function AdminProductsPage() {
       care: product.care,
       stock: String(product.stock),
       lowStockThreshold: String(product.lowStockThreshold),
+      isActive: product.isActive,
     });
 
+    setActionError(null);
+    setActionSuccess(null);
     setShowForm(true);
   }
 
   function closeForm() {
+    if (saving) return;
+
     setShowForm(false);
     setEditingId(null);
     setForm(emptyForm);
+    setActionError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (saving) return;
 
     const stock = Number(form.stock);
     const lowStockThreshold = Number(form.lowStockThreshold);
@@ -118,7 +142,7 @@ export default function AdminProductsPage() {
       !Number.isFinite(price) ||
       price <= 0
     ) {
-      alert("Please enter valid product and inventory details.");
+      setActionError("Please enter valid product and inventory details.");
       return;
     }
 
@@ -144,453 +168,769 @@ export default function AdminProductsPage() {
       care: form.care.trim(),
       stock,
       lowStockThreshold,
+      isActive: form.isActive,
     };
 
-    if (editingId !== null) {
-      const existingProduct = items.find(
-        (product) => product.id === editingId
-      );
+    setSaving(true);
+    setActionError(null);
+    setActionSuccess(null);
 
-      if (!existingProduct) {
-        alert("Product not found.");
-        return;
+    try {
+      if (editingId !== null) {
+        const existingProduct = items.find(
+          (product) => product.id === editingId
+        );
+
+        if (!existingProduct) {
+          throw new Error("Product not found.");
+        }
+
+        await updateProduct({
+          ...existingProduct,
+          ...productData,
+        });
+
+        setActionSuccess("Product updated successfully.");
+      } else {
+        await addProduct(productData);
+        setActionSuccess("Product added successfully.");
       }
 
-      updateProduct({
-        ...existingProduct,
-        ...productData,
-      });
-    } else {
-      addProduct({
-        ...productData,
-      });
+      setShowForm(false);
+      setEditingId(null);
+      setForm(emptyForm);
+    } catch (err) {
+      console.error("Product save failed:", err);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save product. Please try again."
+      );
+    } finally {
+      setSaving(false);
     }
-
-    closeForm();
   }
 
-  function handleDeleteProduct(id: string) {
+  async function handleStatusToggle(product: Product) {
+    const action = product.isActive ? "deactivate" : "activate";
+
     const confirmed = window.confirm(
-      "Are you sure you want to delete this product?"
+      `Are you sure you want to ${action} "${product.name}"?`
     );
 
-    if (confirmed) {
-      deleteProduct(id);
+    if (!confirmed) return;
+
+    setUpdatingStatusId(product.id);
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      await updateProduct({
+        ...product,
+        isActive: !product.isActive,
+      });
+
+      setActionSuccess(
+        product.isActive
+          ? "Product deactivated successfully."
+          : "Product activated successfully."
+      );
+    } catch (err) {
+      console.error("Product status update failed:", err);
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update product status."
+      );
+    } finally {
+      setUpdatingStatusId(null);
     }
   }
 
-  function handleStockUpdate(productId: string, value: string) {
-    if (value.trim() === "") return;
-
+  async function handleStockUpdate(
+    product: Product,
+    value: string
+  ) {
     const stock = Number(value);
 
-    if (!Number.isInteger(stock) || stock < 0) return;
+    if (
+      value.trim() === "" ||
+      !Number.isInteger(stock) ||
+      stock < 0
+    ) {
+      setStockDrafts((current) => ({
+        ...current,
+        [product.id]: String(product.stock),
+      }));
+      return;
+    }
 
-    updateStock(productId, stock);
+    if (stock === product.stock) {
+      setStockDrafts((current) => {
+        const next = { ...current };
+        delete next[product.id];
+        return next;
+      });
+      return;
+    }
+
+    setSavingStockId(product.id);
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      await updateStock(product.id, stock);
+
+      setStockDrafts((current) => {
+        const next = { ...current };
+        delete next[product.id];
+        return next;
+      });
+
+      setActionSuccess(`Stock updated for ${product.name}.`);
+    } catch (err) {
+      console.error("Stock update failed:", err);
+
+      setStockDrafts((current) => ({
+        ...current,
+        [product.id]: String(product.stock),
+      }));
+
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update stock."
+      );
+    } finally {
+      setSavingStockId(null);
+    }
   }
 
   if (!isLoaded) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F2E9]">
-        <p className="text-xs tracking-[0.2em] text-[#542B31]">
-          LOADING INVENTORY...
-        </p>
+        <div className="text-center">
+          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-[#E9E1D5] border-t-[#542B31]" />
+          <p className="text-[10px] tracking-[0.25em] text-[#542B31]">
+            LOADING INVENTORY
+          </p>
+        </div>
       </main>
     );
   }
 
+  const stats = [
+    {
+      label: "TOTAL PRODUCTS",
+      value: items.length.toString().padStart(2, "0"),
+      note: "Active and inactive",
+      numberColor: "text-[#542B31]",
+    },
+    {
+      label: "TOTAL STOCK UNITS",
+      value: totalStock.toLocaleString("en-IN"),
+      note: "Across all products",
+      numberColor: "text-[#542B31]",
+    },
+    {
+      label: "LOW STOCK",
+      value: lowStockProducts.toString().padStart(2, "0"),
+      note: "Needs attention",
+      numberColor: "text-[#A47C3C]",
+    },
+    {
+      label: "OUT OF STOCK",
+      value: outOfStockProducts.toString().padStart(2, "0"),
+      note: "Active products",
+      numberColor: "text-[#9B4545]",
+    },
+  ];
+
+  const inputClass =
+    "w-full border border-[#E9E1D5] bg-[#FDFCF9] px-4 py-3.5 text-sm text-[#292820] outline-none transition placeholder:text-[#292820]/30 focus:border-[#B89A65] focus:bg-white";
+
+  const labelClass =
+    "mb-2 block text-[10px] font-medium tracking-[0.12em] text-[#292820]/65";
+
   return (
-    <main className="min-h-screen bg-[#F7F2E9] px-4 py-7 text-[#292820] sm:px-6 sm:py-10 md:px-10 lg:px-14">
-      <div className="mx-auto max-w-7xl">
-        {/* Page Header */}
-        <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-center">
+    <main className="min-h-screen min-w-0 bg-[#F7F2E9] px-4 py-7 text-[#292820] sm:px-7 sm:py-9 lg:px-10 xl:px-12">
+      <div className="mx-auto max-w-[1440px]">
+        {/* Header */}
+        <header className="flex flex-col gap-6 border-b border-[#B89A65]/30 pb-7 sm:flex-row sm:items-end sm:justify-between sm:pb-8">
           <div>
-            <p className="mb-2 text-[9px] tracking-[0.25em] text-[#B89A65] sm:text-[10px]">
-              VASUNDHARA ADMINISTRATION
+            <p className="text-[9px] tracking-[0.28em] text-[#B89A65] sm:text-[10px]">
+              VASUNDHARA / ADMINISTRATION
             </p>
 
-            <h1 className="font-serif text-3xl text-[#542B31] sm:text-4xl md:text-5xl">
+            <h1 className="mt-3 font-serif text-3xl leading-tight text-[#542B31] sm:text-4xl lg:text-5xl">
               Product Management
             </h1>
 
-            <p className="mt-2 text-xs leading-6 text-[#292820]/60 sm:text-sm">
-              Manage your saree collection, product details and inventory.
+            <p className="mt-2 max-w-lg text-xs leading-6 text-[#292820]/55 sm:text-sm">
+              Curate your collection, manage product details and keep
+              your inventory in order.
             </p>
           </div>
 
           <button
             type="button"
             onClick={openAddForm}
-            className="w-full bg-[#542B31] px-5 py-4 text-[10px] tracking-[0.2em] text-white transition hover:bg-[#6b3940] sm:w-auto sm:px-6"
+            className="flex w-full items-center justify-center gap-3 bg-[#542B31] px-6 py-4 text-[10px] tracking-[0.18em] text-white transition hover:bg-[#6B3940] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65] sm:w-auto"
           >
-            + ADD NEW PRODUCT
+            <span className="text-lg leading-none">+</span>
+            ADD NEW PRODUCT
           </button>
-        </div>
+        </header>
 
-        {/* Dashboard Stats */}
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 lg:grid-cols-4">
-          <div className="border border-[#E9E1D5] bg-white p-4 sm:p-6">
-            <p className="text-[9px] tracking-wider text-[#292820]/50 sm:text-[10px] sm:tracking-widest">
-              TOTAL PRODUCTS
-            </p>
-            <p className="mt-2 font-serif text-2xl text-[#542B31] sm:mt-3 sm:text-3xl">
-              {items.length.toString().padStart(2, "0")}
-            </p>
-          </div>
-
-          <div className="border border-[#E9E1D5] bg-white p-4 sm:p-6">
-            <p className="text-[9px] tracking-wider text-[#292820]/50 sm:text-[10px] sm:tracking-widest">
-              TOTAL STOCK UNITS
-            </p>
-            <p className="mt-2 font-serif text-2xl text-[#542B31] sm:mt-3 sm:text-3xl">
-              {totalStock}
-            </p>
-          </div>
-
-          <div className="border border-[#E9E1D5] bg-white p-4 sm:p-6">
-            <p className="text-[9px] tracking-wider text-[#292820]/50 sm:text-[10px] sm:tracking-widest">
-              LOW STOCK
-            </p>
-            <p className="mt-2 font-serif text-2xl text-[#B89A65] sm:mt-3 sm:text-3xl">
-              {lowStockProducts.toString().padStart(2, "0")}
-            </p>
-          </div>
-
-          <div className="border border-[#E9E1D5] bg-white p-4 sm:p-6">
-            <p className="text-[9px] tracking-wider text-[#292820]/50 sm:text-[10px] sm:tracking-widest">
-              OUT OF STOCK
-            </p>
-            <p className="mt-2 font-serif text-2xl text-[#542B31] sm:mt-3 sm:text-3xl">
-              {outOfStockProducts.toString().padStart(2, "0")}
-            </p>
-          </div>
-        </div>
-
-        {/* Search */}
-        <div className="mb-6 flex flex-col gap-2 border border-[#E9E1D5] bg-white p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
-          <input
-            type="text"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search products, categories or fabric..."
-            className="min-w-0 w-full bg-transparent px-2 py-3 text-xs outline-none sm:px-3 sm:text-sm"
-          />
-
-          <span className="border-t border-[#E9E1D5] pt-3 text-[9px] tracking-widest text-[#292820]/50 sm:whitespace-nowrap sm:border-0 sm:pt-0 sm:text-[10px]">
-            {filteredProducts.length} PRODUCTS
-          </span>
-        </div>
-
-        {/* Add / Edit Form */}
-        {showForm && (
-          <form
-            onSubmit={handleSubmit}
-            className="mb-8 border border-[#E9E1D5] bg-white p-4 sm:mb-10 sm:p-6 md:p-8"
+        {/* Feedback */}
+        {(actionError || actionSuccess || inventoryError) && (
+          <div
+            role="status"
+            className={`mt-5 border px-4 py-3 text-xs leading-6 ${
+              actionError || inventoryError
+                ? "border-red-200 bg-red-50 text-red-800"
+                : "border-green-200 bg-green-50 text-green-800"
+            }`}
           >
-            <div className="mb-6 flex items-center justify-between gap-3 sm:mb-7">
-              <h2 className="font-serif text-xl text-[#542B31] sm:text-2xl">
-                {editingId !== null ? "Edit Product" : "Add New Product"}
-              </h2>
-
-              <button
-                type="button"
-                onClick={closeForm}
-                className="shrink-0 text-xs text-[#542B31] sm:text-sm"
-              >
-                ✕ Close
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:gap-5 md:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-xs">Product Name</label>
-                <input
-                  required
-                  value={form.name}
-                  onChange={(e) =>
-                    setForm({ ...form, name: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] p-3 text-sm outline-none focus:border-[#B89A65]"
-                  placeholder="e.g. Royal Banarasi Silk"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs">Price (₹)</label>
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={form.price}
-                  onChange={(e) =>
-                    setForm({ ...form, price: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] p-3 text-sm outline-none focus:border-[#B89A65]"
-                  placeholder="8990"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs">Category</label>
-                <select
-                  value={form.category}
-                  onChange={(e) =>
-                    setForm({ ...form, category: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] bg-white p-3 text-sm outline-none"
-                >
-                  {categories.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-xs">Fabric</label>
-                <input
-                  required
-                  value={form.fabric}
-                  onChange={(e) =>
-                    setForm({ ...form, fabric: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] p-3 text-sm outline-none"
-                  placeholder="e.g. Pure Silk"
-                />
-              </div>
-
-              {/* Inventory Fields */}
-              <div className="border border-[#E9E1D5] bg-[#F7F2E9]/50 p-4">
-                <label className="mb-2 block text-xs font-medium text-[#542B31]">
-                  Available Stock Quantity
-                </label>
-                <input
-                  required
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.stock}
-                  onChange={(e) =>
-                    setForm({ ...form, stock: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] bg-white p-3 text-sm outline-none focus:border-[#B89A65]"
-                  placeholder="e.g. 10"
-                />
-                <p className="mt-2 text-[10px] leading-5 text-[#292820]/50">
-                  Number of pieces currently available for sale.
-                </p>
-              </div>
-
-              <div className="border border-[#E9E1D5] bg-[#F7F2E9]/50 p-4">
-                <label className="mb-2 block text-xs font-medium text-[#542B31]">
-                  Low Stock Alert Threshold
-                </label>
-                <input
-                  required
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={form.lowStockThreshold}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      lowStockThreshold: e.target.value,
-                    })
-                  }
-                  className="w-full border border-[#E9E1D5] bg-white p-3 text-sm outline-none focus:border-[#B89A65]"
-                  placeholder="e.g. 5"
-                />
-                <p className="mt-2 text-[10px] leading-5 text-[#292820]/50">
-                  Show a low-stock warning when quantity reaches this number.
-                </p>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-xs">Product Image URL</label>
-                <input
-                  required
-                  type="url"
-                  value={form.image}
-                  onChange={(e) =>
-                    setForm({ ...form, image: e.target.value })
-                  }
-                  className="w-full min-w-0 border border-[#E9E1D5] p-3 text-sm outline-none"
-                  placeholder="https://example.com/image.jpg"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-xs">Description</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] p-3 text-sm outline-none"
-                  placeholder="Describe this saree..."
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-xs">Care Instructions</label>
-                <input
-                  required
-                  value={form.care}
-                  onChange={(e) =>
-                    setForm({ ...form, care: e.target.value })
-                  }
-                  className="w-full border border-[#E9E1D5] p-3 text-sm outline-none"
-                  placeholder="e.g. Dry clean only"
-                />
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row">
-              <button
-                type="submit"
-                className="bg-[#542B31] px-7 py-4 text-[10px] tracking-widest text-white hover:bg-[#6b3940]"
-              >
-                {editingId !== null ? "SAVE CHANGES" : "ADD PRODUCT"}
-              </button>
-
-              <button
-                type="button"
-                onClick={closeForm}
-                className="border border-[#E9E1D5] px-7 py-4 text-[10px] tracking-widest"
-              >
-                CANCEL
-              </button>
-            </div>
-          </form>
+            {actionError || inventoryError || actionSuccess}
+          </div>
         )}
 
-        {/* Product List */}
-        <div className="overflow-hidden border border-[#E9E1D5] bg-white">
-          <div className="border-b border-[#E9E1D5] px-4 py-4 sm:px-6 sm:py-5">
-            <h2 className="font-serif text-xl text-[#542B31] sm:text-2xl">
-              All Products & Inventory
-            </h2>
-            <p className="mt-1 text-[10px] text-[#292820]/50">
-              {filteredProducts.length} products available in this demo
+        {/* Statistics */}
+        <section
+          aria-label="Inventory statistics"
+          className="mt-7 grid grid-cols-2 gap-3 sm:mt-9 sm:gap-4 xl:grid-cols-4"
+        >
+          {stats.map((stat) => (
+            <article
+              key={stat.label}
+              className="relative min-w-0 overflow-hidden border border-[#E9E1D5] bg-white p-4 sm:p-5 lg:p-6"
+            >
+              <div className="absolute left-0 top-0 h-[2px] w-10 bg-[#B89A65]" />
+
+              <p className="text-[8px] tracking-[0.14em] text-[#292820]/50 sm:text-[9px] sm:tracking-[0.18em]">
+                {stat.label}
+              </p>
+
+              <p className={`mt-4 font-serif text-3xl sm:mt-5 sm:text-4xl ${stat.numberColor}`}>
+                {stat.value}
+              </p>
+
+              <p className="mt-2 text-[9px] text-[#292820]/45 sm:text-[10px]">
+                {stat.note}
+              </p>
+            </article>
+          ))}
+        </section>
+
+        {/* Inventory Section */}
+        <section className="mt-9 sm:mt-12">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[9px] tracking-[0.22em] text-[#B89A65]">
+                YOUR COLLECTION
+              </p>
+
+              <h2 className="mt-2 font-serif text-2xl text-[#542B31] sm:text-3xl">
+                All Products
+              </h2>
+
+              {inactiveProducts > 0 && (
+                <p className="mt-2 text-[10px] text-[#292820]/50">
+                  {inactiveProducts} inactive{" "}
+                  {inactiveProducts === 1 ? "product" : "products"}
+                </p>
+              )}
+            </div>
+
+            <p className="text-[10px] text-[#292820]/50">
+              Showing {filteredProducts.length} of {items.length} products
             </p>
           </div>
 
-          {filteredProducts.length === 0 ? (
-            <div className="p-8 text-center sm:p-12">
-              <p className="font-serif text-xl text-[#542B31] sm:text-2xl">
-                No products found
-              </p>
-              <p className="mt-2 text-xs text-[#292820]/60 sm:text-sm">
-                Try another search term.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-[#E9E1D5]">
-              {filteredProducts.map((product) => (
-                <div
-                  key={product.id}
-                  className="grid grid-cols-[76px_minmax(0,1fr)] gap-3 p-3 sm:flex sm:items-center sm:gap-5 sm:p-5"
+          {/* Search */}
+          <div className="mb-5 flex flex-col gap-3 border border-[#E9E1D5] bg-white p-3 sm:flex-row sm:items-center sm:p-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3 px-2">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-[18px] w-[18px] shrink-0 text-[#B89A65]"
+              >
+                <circle
+                  cx="10.8"
+                  cy="10.8"
+                  r="6.8"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="m16 16 4.2 4.2"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by product, category or fabric..."
+                aria-label="Search products"
+                className="min-w-0 w-full bg-transparent py-2 text-xs outline-none placeholder:text-[#292820]/35 sm:text-sm"
+              />
+
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="shrink-0 text-[10px] tracking-wider text-[#542B31] hover:text-[#B89A65]"
                 >
-                  {/* Product Image */}
-                  <div className="relative h-24 w-[76px] shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-28 sm:w-24">
-                    <Image
-                      src={product.image}
-                      alt={product.name}
-                      fill
-                      unoptimized
-                      sizes="96px"
-                      className="object-cover"
-                    />
-                  </div>
-
-                  {/* Product Details */}
-                  <div className="min-w-0 flex-1 self-center">
-                    <p className="text-[8px] tracking-[0.15em] text-[#B89A65] sm:text-[9px] sm:tracking-[0.2em]">
-                      {product.categoryName}
-                    </p>
-
-                    <h3 className="mt-1 break-words font-serif text-base leading-snug text-[#542B31] sm:mt-2 sm:text-xl">
-                      {product.name}
-                    </h3>
-
-                    <p className="mt-1 text-[10px] text-[#292820]/60 sm:text-xs">
-                      {product.fabric}
-                    </p>
-
-                    <p className="mt-2 text-xs font-medium sm:mt-3 sm:text-sm">
-                      ₹{product.price.toLocaleString("en-IN")}
-                    </p>
-
-                    {/* Inventory Status */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <StockBadge
-                        stock={product.stock}
-                        lowStockThreshold={product.lowStockThreshold}
-                      />
-
-                      <span className="text-[10px] text-[#292820]/60">
-                        {product.stock} units available
-                      </span>
-                    </div>
-
-                    {/* Quick Stock Update */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <label
-                        htmlFor={`stock-${product.id}`}
-                        className="text-[10px] tracking-wider text-[#292820]/60"
-                      >
-                        UPDATE STOCK
-                      </label>
-
-                      <input
-                        id={`stock-${product.id}`}
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={product.stock}
-                        onChange={(e) =>
-                          handleStockUpdate(product.id, e.target.value)
-                        }
-                        aria-label={`Update stock for ${product.name}`}
-                        className="w-20 border border-[#E9E1D5] bg-[#F7F2E9] px-2 py-1.5 text-xs outline-none focus:border-[#B89A65]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="col-span-2 grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:gap-3">
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(product)}
-                      className="border border-[#B89A65] px-3 py-3 text-[9px] tracking-widest text-[#542B31] transition hover:bg-[#F7F2E9] sm:px-5 sm:text-[10px]"
-                    >
-                      EDIT
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProduct(product.id)}
-                      className="border border-red-200 px-3 py-3 text-[9px] tracking-widest text-red-700 transition hover:bg-red-50 sm:px-5 sm:text-[10px]"
-                    >
-                      DELETE
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  CLEAR
+                </button>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Demo Notice */}
-       <p className="mt-5 text-center text-[10px] leading-6 text-[#292820]/50 sm:mt-6 sm:text-xs"> 
-          Portfolio demo: product and inventory changes are temporary
-          and stored in memory only. Changes reset when the page is
-          refreshed or the session ends.
-        </p>
+            <div className="border-t border-[#E9E1D5] pt-3 text-[9px] tracking-[0.15em] text-[#292820]/45 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+              {filteredProducts.length} RESULTS
+            </div>
+          </div>
+
+          {/* Add / Edit Form */}
+          {showForm && (
+            <form
+              onSubmit={handleSubmit}
+              className="mb-7 border border-[#B89A65]/40 bg-white sm:mb-9"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-[#E9E1D5] px-4 py-5 sm:px-7 sm:py-6">
+                <div>
+                  <p className="text-[9px] tracking-[0.2em] text-[#B89A65]">
+                    PRODUCT DETAILS
+                  </p>
+
+                  <h2 className="mt-1 font-serif text-xl text-[#542B31] sm:text-2xl">
+                    {editingId !== null ? "Edit Product" : "Add New Product"}
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  disabled={saving}
+                  aria-label="Close product form"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#E9E1D5] text-lg text-[#542B31] transition hover:border-[#B89A65] hover:bg-[#F7F2E9] disabled:opacity-40"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="grid gap-x-6 gap-y-5 p-4 sm:p-7 md:grid-cols-2">
+                <div>
+                  <label htmlFor="product-name" className={labelClass}>
+                    PRODUCT NAME
+                  </label>
+                  <input
+                    id="product-name"
+                    required
+                    value={form.name}
+                    onChange={(e) =>
+                      setForm({ ...form, name: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="e.g. Royal Banarasi Silk"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="product-price" className={labelClass}>
+                    PRICE (₹)
+                  </label>
+                  <input
+                    id="product-price"
+                    required
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={form.price}
+                    onChange={(e) =>
+                      setForm({ ...form, price: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="8990"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="product-category" className={labelClass}>
+                    CATEGORY
+                  </label>
+                  <select
+                    id="product-category"
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({ ...form, category: e.target.value })
+                    }
+                    className={`${inputClass} bg-white`}
+                  >
+                    {categories.map((category) => (
+                      <option key={category.value} value={category.value}>
+                        {category.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="product-fabric" className={labelClass}>
+                    FABRIC
+                  </label>
+                  <input
+                    id="product-fabric"
+                    required
+                    value={form.fabric}
+                    onChange={(e) =>
+                      setForm({ ...form, fabric: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="e.g. Pure Silk"
+                  />
+                </div>
+
+                <div className="border border-[#E9E1D5] bg-[#F7F2E9]/55 p-4">
+                  <label htmlFor="product-stock" className={labelClass}>
+                    AVAILABLE STOCK
+                  </label>
+                  <input
+                    id="product-stock"
+                    required
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={form.stock}
+                    onChange={(e) =>
+                      setForm({ ...form, stock: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="10"
+                  />
+                  <p className="mt-2 text-[10px] leading-5 text-[#292820]/45">
+                    Number of pieces available for sale.
+                  </p>
+                </div>
+
+                <div className="border border-[#E9E1D5] bg-[#F7F2E9]/55 p-4">
+                  <label htmlFor="product-threshold" className={labelClass}>
+                    LOW STOCK ALERT THRESHOLD
+                  </label>
+                  <input
+                    id="product-threshold"
+                    required
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={form.lowStockThreshold}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        lowStockThreshold: e.target.value,
+                      })
+                    }
+                    className={inputClass}
+                    placeholder="5"
+                  />
+                  <p className="mt-2 text-[10px] leading-5 text-[#292820]/45">
+                    Alert when inventory reaches this quantity.
+                  </p>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label htmlFor="product-image" className={labelClass}>
+                    PRODUCT IMAGE URL
+                  </label>
+                  <input
+                    id="product-image"
+                    required
+                    type="url"
+                    value={form.image}
+                    onChange={(e) =>
+                      setForm({ ...form, image: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="https://example.com/image.jpg"
+                  />
+
+                  {form.image.trim() && (
+                    <div className="mt-3 flex items-center gap-3 border border-[#E9E1D5] bg-[#F7F2E9]/40 p-3">
+                      <div className="relative h-16 w-12 shrink-0 overflow-hidden bg-[#E9E1D5]">
+                        <Image
+                          src={form.image}
+                          alt="Product preview"
+                          fill
+                          unoptimized
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <p className="break-all text-[10px] leading-5 text-[#292820]/50">
+                        Image preview
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="md:col-span-2">
+                  <label htmlFor="product-description" className={labelClass}>
+                    DESCRIPTION
+                  </label>
+                  <textarea
+                    id="product-description"
+                    required
+                    rows={4}
+                    value={form.description}
+                    onChange={(e) =>
+                      setForm({ ...form, description: e.target.value })
+                    }
+                    className={`${inputClass} resize-y`}
+                    placeholder="Describe the craftsmanship, design and details of this saree..."
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label htmlFor="product-care" className={labelClass}>
+                    CARE INSTRUCTIONS
+                  </label>
+                  <input
+                    id="product-care"
+                    required
+                    value={form.care}
+                    onChange={(e) =>
+                      setForm({ ...form, care: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="e.g. Dry clean only"
+                  />
+                </div>
+
+                <div className="md:col-span-2 border border-[#E9E1D5] bg-[#F7F2E9]/55 p-4">
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={form.isActive}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          isActive: e.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-[#542B31]"
+                    />
+                    <span className="text-xs font-medium text-[#542B31]">
+                      Make this product visible on the customer website
+                    </span>
+                  </label>
+                  <p className="ml-7 mt-1 text-[10px] leading-5 text-[#292820]/45">
+                    Inactive products remain available in your admin inventory.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 border-t border-[#E9E1D5] bg-[#FDFCF9] p-4 sm:flex-row sm:px-7 sm:py-5">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="bg-[#542B31] px-8 py-4 text-[10px] tracking-[0.18em] text-white transition hover:bg-[#6B3940] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B89A65]"
+                >
+                  {saving
+                    ? "SAVING..."
+                    : editingId !== null
+                      ? "SAVE CHANGES"
+                      : "ADD PRODUCT"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  disabled={saving}
+                  className="border border-[#E9E1D5] px-8 py-4 text-[10px] tracking-[0.18em] text-[#542B31] transition hover:bg-[#F7F2E9] disabled:opacity-40"
+                >
+                  CANCEL
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Product List */}
+          <div className="overflow-hidden border border-[#E9E1D5] bg-white">
+            {filteredProducts.length === 0 ? (
+              <div className="px-5 py-16 text-center sm:py-20">
+                <p className="font-serif text-2xl text-[#542B31]">
+                  No products found
+                </p>
+                <p className="mt-2 text-xs text-[#292820]/50">
+                  {search
+                    ? "Try a different search term."
+                    : "Your collection is currently empty."}
+                </p>
+                {!search && (
+                  <button
+                    type="button"
+                    onClick={openAddForm}
+                    className="mt-6 text-[10px] tracking-[0.15em] text-[#542B31] underline underline-offset-4 hover:text-[#B89A65]"
+                  >
+                    ADD YOUR FIRST PRODUCT
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E9E1D5]">
+                {filteredProducts.map((product) => (
+                  <article
+                    key={product.id}
+                    className="grid grid-cols-[76px_minmax(0,1fr)] gap-x-4 gap-y-4 p-4 transition hover:bg-[#FDFCF9] sm:grid-cols-[100px_minmax(0,1fr)_auto] sm:items-center sm:gap-5 sm:p-5 lg:p-6"
+                  >
+                    {/* Image */}
+                    <div className="relative h-24 w-[76px] shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-32 sm:w-[100px]">
+                      <Image
+                        src={product.image}
+                        alt={product.name}
+                        fill
+                        unoptimized
+                        sizes="100px"
+                        className={`object-cover transition duration-500 hover:scale-105 ${
+                          !product.isActive ? "opacity-50" : ""
+                        }`}
+                      />
+                    </div>
+
+                    {/* Product Details */}
+                    <div className="min-w-0 self-center">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[8px] tracking-[0.2em] text-[#B89A65] sm:text-[9px]">
+                          {product.categoryName}
+                        </p>
+
+                        <span
+                          className={`border px-2 py-1 text-[8px] tracking-wider ${
+                            product.isActive
+                              ? "border-green-200 bg-green-50 text-green-700"
+                              : "border-[#E9E1D5] bg-[#F7F2E9] text-[#777]"
+                          }`}
+                        >
+                          {product.isActive ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-1.5 break-words font-serif text-base leading-snug text-[#542B31] sm:text-xl">
+                        {product.name}
+                      </h3>
+
+                      <p className="mt-1 text-[10px] text-[#292820]/50 sm:text-xs">
+                        {product.fabric}
+                      </p>
+
+                      <p className="mt-2 font-medium text-xs text-[#292820] sm:mt-3 sm:text-sm">
+                        ₹{product.price.toLocaleString("en-IN")}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <StockBadge
+                          stock={product.stock}
+                          lowStockThreshold={product.lowStockThreshold}
+                        />
+                        <span className="text-[9px] text-[#292820]/50 sm:text-[10px]">
+                          {product.stock} units available
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Actions and Stock */}
+                    <div className="col-span-2 flex flex-col gap-3 border-t border-[#E9E1D5] pt-3 sm:col-span-1 sm:items-end sm:border-0 sm:pt-0">
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                        <label
+                          htmlFor={`stock-${product.id}`}
+                          className="text-[9px] tracking-[0.12em] text-[#292820]/50"
+                        >
+                          STOCK
+                        </label>
+
+                        <input
+                          id={`stock-${product.id}`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={
+                            stockDrafts[product.id] ?? String(product.stock)
+                          }
+                          disabled={
+                            savingStockId === product.id ||
+                            !product.isActive
+                          }
+                          onChange={(e) =>
+                            setStockDrafts((current) => ({
+                              ...current,
+                              [product.id]: e.target.value,
+                            }))
+                          }
+                          onBlur={(e) =>
+                            void handleStockUpdate(product, e.target.value)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          aria-label={`Update stock for ${product.name}`}
+                          className="w-[72px] border border-[#E9E1D5] bg-[#F7F2E9] px-2 py-2 text-xs outline-none focus:border-[#B89A65] disabled:opacity-50"
+                        />
+
+                        {savingStockId === product.id && (
+                          <span className="text-[9px] text-[#B89A65]">
+                            Saving...
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:flex">
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(product)}
+                          className="border border-[#B89A65]/70 px-4 py-2.5 text-[9px] tracking-[0.12em] text-[#542B31] transition hover:bg-[#F7F2E9] sm:px-5"
+                        >
+                          EDIT
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={updatingStatusId === product.id}
+                          onClick={() => void handleStatusToggle(product)}
+                          className={`border px-4 py-2.5 text-[9px] tracking-[0.12em] transition disabled:opacity-50 sm:px-5 ${
+                            product.isActive
+                              ? "border-[#D9B8B8] text-[#984848] hover:bg-red-50"
+                              : "border-green-200 text-green-700 hover:bg-green-50"
+                          }`}
+                        >
+                          {updatingStatusId === product.id
+                            ? "SAVING..."
+                            : product.isActive
+                              ? "DEACTIVATE"
+                              : "ACTIVATE"}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Footer Note */}
+        <footer className="mt-7 border-t border-[#B89A65]/25 pt-5 sm:mt-9">
+          <p className="text-center text-[9px] leading-5 text-[#292820]/45 sm:text-[10px]">
+            VASUNDHARA · PRODUCT & INVENTORY MANAGEMENT
+          </p>
+        </footer>
       </div>
     </main>
   );

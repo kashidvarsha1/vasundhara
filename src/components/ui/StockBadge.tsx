@@ -10,9 +10,14 @@ export default function StockBadge({
   stock,
   lowStockThreshold = 5,
 }: StockBadgeProps) {
+  const baseClass =
+    "inline-flex max-w-full items-center whitespace-nowrap px-2 py-1 text-[8px] font-medium tracking-[0.08em] sm:px-2.5 sm:py-1.5 sm:text-[9px] sm:tracking-[0.1em] md:px-3 md:text-[10px] md:tracking-[0.15em]";
+
   if (stock <= 0) {
     return (
-      <span className="inline-flex items-center bg-[#292820] px-3 py-1.5 text-[10px] font-medium tracking-[0.15em] text-[#F7F2E9]">
+      <span
+        className={`${baseClass} bg-[#292820] text-[#F7F2E9]`}
+      >
         OUT OF STOCK
       </span>
     );
@@ -20,14 +25,18 @@ export default function StockBadge({
 
   if (stock <= lowStockThreshold) {
     return (
-      <span className="inline-flex items-center bg-[#B89A65] px-3 py-1.5 text-[10px] font-medium tracking-[0.15em] text-[#292820]">
+      <span
+        className={`${baseClass} bg-[#B89A65] text-[#292820]`}
+      >
         {stock === 1 ? "ONLY 1 LEFT" : `LOW STOCK · ${stock} LEFT`}
       </span>
     );
   }
 
   return (
-    <span className="inline-flex items-center bg-[#E9E1D5] px-3 py-1.5 text-[10px] font-medium tracking-[0.15em] text-[#542B31]">
+    <span
+      className={`${baseClass} bg-[#E9E1D5] text-[#542B31]`}
+    >
       IN STOCK
     </span>
   );

@@ -7,10 +7,10 @@ export default function AdminLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="min-h-screen bg-[#F7F2E9] lg:flex">
+    <div className="flex min-h-screen w-full flex-col bg-[#F7F2E9] lg:flex-row">
       <AdminSidebar />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-h-screen min-w-0 flex-1 overflow-x-hidden">
         {children}
       </div>
     </div>

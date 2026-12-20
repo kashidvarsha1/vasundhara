@@ -12,6 +12,7 @@ export type Product = {
   description: string;
   fabric: string;
   care: string;
+  isActive: boolean;
 };
 
 export const products: Product[] = [
@@ -20,7 +21,7 @@ export const products: Product[] = [
     slug: "royal-banarasi-silk",
     name: "Royal Banarasi Silk",
     category: "banarasi",
-    categoryName: "BANARASI SILK",
+    categoryName: "BANARASI",
     price: 8990,
     stock: 10,
     lowStockThreshold: 5,
@@ -30,13 +31,14 @@ export const products: Product[] = [
       "A timeless Banarasi-inspired saree for celebrations and special occasions.",
     fabric: "Silk — sample product information",
     care: "Dry clean recommended — sample care information.",
+    isActive: true,
   },
   {
     id: "demo-2",
     slug: "paithani-heritage",
     name: "Paithani Heritage",
     category: "paithani",
-    categoryName: "PAITHANI SILK",
+    categoryName: "PAITHANI",
     price: 12500,
     stock: 5,
     lowStockThreshold: 5,
@@ -46,6 +48,7 @@ export const products: Product[] = [
       "A celebration of traditional Maharashtrian-inspired elegance.",
     fabric: "Silk — sample product information",
     care: "Dry clean recommended — sample care information.",
+    isActive: true,
   },
   {
     id: "demo-3",
@@ -62,6 +65,7 @@ export const products: Product[] = [
       "A delicate organza-inspired drape for graceful everyday and festive styling.",
     fabric: "Organza — sample product information",
     care: "Handle gently. Follow the garment label — sample care information.",
+    isActive: true,
   },
   {
     id: "demo-4",
@@ -78,5 +82,6 @@ export const products: Product[] = [
       "A handloom-inspired saree celebrating understated traditional style.",
     fabric: "Handloom — sample product information",
     care: "Follow the garment label — sample care information.",
+    isActive: true,
   },
 ];

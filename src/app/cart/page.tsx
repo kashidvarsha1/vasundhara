@@ -30,7 +30,6 @@ export default function CartPage() {
 
   const handleCheckout = () => {
     if (cartItems.length === 0 || hasStockIssue) return;
-
     router.push("/checkout");
   };
 
@@ -39,7 +38,7 @@ export default function CartPage() {
       <main className="min-h-screen bg-[#F7F2E9]">
         <Header />
         <div className="flex min-h-[50vh] items-center justify-center">
-          <p className="text-xs tracking-widest text-[#542B31]">
+          <p className="text-[10px] tracking-[0.25em] text-[#542B31]">
             LOADING YOUR BAG...
           </p>
         </div>
@@ -52,9 +51,10 @@ export default function CartPage() {
     <main className="min-h-screen bg-[#F7F2E9]">
       <Header />
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 md:px-10 md:py-20">
-        <div className="mb-9 text-center sm:mb-12">
-          <p className="mb-3 text-[9px] tracking-[0.3em] text-[#B89A65] sm:mb-4 sm:text-[10px]">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-16">
+        {/* Page Heading */}
+        <div className="mb-10 text-center sm:mb-14">
+          <p className="mb-3 text-[9px] tracking-[0.3em] text-[#B89A65] sm:text-[10px]">
             YOUR SELECTION
           </p>
 
@@ -62,22 +62,28 @@ export default function CartPage() {
             Shopping Bag
           </h1>
 
-          <p className="mt-3 text-xs text-[#292820]/60 sm:mt-4 sm:text-sm">
-            {cartCount} {cartCount === 1 ? "item" : "items"} in your bag
+          <p className="mt-3 text-xs text-[#292820]/60 sm:text-sm">
+            {cartCount} {cartCount === 1 ? "piece" : "pieces"} selected
           </p>
         </div>
 
         {cartItems.length === 0 ? (
-          <div className="py-12 text-center sm:py-16">
-            <p className="font-serif text-2xl text-[#542B31] sm:text-3xl">
+          /* Empty Cart */
+          <div className="mx-auto max-w-xl border-y border-[#B89A65]/40 py-14 text-center sm:py-20">
+            <p className="mb-4 text-[9px] tracking-[0.25em] text-[#B89A65]">
+              A WORLD OF ELEGANCE AWAITS
+            </p>
+
+            <h2 className="font-serif text-2xl leading-snug text-[#542B31] sm:text-3xl">
               Your bag is waiting to be filled.
+            </h2>
+
+            <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[#292820]/60 sm:text-sm">
+              Discover timeless sarees, thoughtfully chosen to become part
+              of your story.
             </p>
 
-            <p className="mt-4 text-xs leading-6 text-[#292820]/60 sm:text-sm">
-              Discover sarees that celebrate timeless elegance.
-            </p>
-
-            <div className="mt-7 flex justify-center sm:mt-8">
+            <div className="mt-8 flex justify-center">
               <ShopNowButton
                 href="/shop"
                 label="EXPLORE COLLECTION"
@@ -85,12 +91,13 @@ export default function CartPage() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-9 lg:grid-cols-[1fr_350px] lg:gap-12">
+          <div className="grid items-start gap-9 lg:grid-cols-[minmax(0,1fr)_350px] lg:gap-12">
+            {/* Cart Items */}
             <div className="min-w-0">
-              <div className="mb-2 hidden grid-cols-[2fr_1fr_1fr] border-b border-[#B89A65]/40 pb-4 text-[10px] tracking-[0.2em] text-[#292820]/60 md:grid">
-                <span>PRODUCT</span>
+              <div className="mb-3 hidden grid-cols-[minmax(0,2fr)_130px_110px] border-b border-[#B89A65]/40 pb-4 text-[9px] tracking-[0.2em] text-[#292820]/55 md:grid">
+                <span>PRODUCT DETAILS</span>
                 <span>QUANTITY</span>
-                <span>PRICE</span>
+                <span className="text-right">TOTAL</span>
               </div>
 
               <div className="divide-y divide-[#B89A65]/30">
@@ -100,33 +107,41 @@ export default function CartPage() {
                     item.quantity >= item.product.stock;
 
                   return (
-                    <div
+                    <article
                       key={item.product.id}
-                      className="grid gap-4 py-6 sm:gap-5 sm:py-7 md:grid-cols-[2fr_1fr_1fr] md:items-center"
+                      className="grid gap-5 py-6 sm:py-7 md:grid-cols-[minmax(0,2fr)_130px_110px] md:items-center md:gap-4"
                     >
-                      {/* Product Information */}
-                      <div className="flex min-w-0 gap-3 sm:gap-5">
-                        <div className="relative h-32 w-24 shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-36 sm:w-28">
+                      {/* Product */}
+                      <div className="flex min-w-0 gap-4 sm:gap-5">
+                        <Link
+                          href={`/product/${item.product.slug}`}
+                          className="relative h-32 w-24 shrink-0 overflow-hidden bg-[#E9E1D5] sm:h-40 sm:w-32"
+                        >
                           <Image
                             src={item.product.image}
                             alt={item.product.name}
                             fill
                             unoptimized
-                            sizes="112px"
-                            className="object-cover"
+                            sizes="(max-width: 640px) 96px, 128px"
+                            className="object-cover transition duration-700 hover:scale-105"
                           />
-                        </div>
+                        </Link>
 
                         <div className="flex min-w-0 flex-col justify-center">
-                          <p className="text-[8px] tracking-[0.15em] text-[#B89A65] sm:text-[9px] sm:tracking-[0.2em]">
+                          <p className="text-[8px] tracking-[0.18em] text-[#B89A65] sm:text-[9px] sm:tracking-[0.22em]">
                             {item.product.categoryName}
                           </p>
 
-                          <h2 className="mt-2 break-words font-serif text-base leading-snug text-[#542B31] sm:text-xl">
-                            {item.product.name}
-                          </h2>
+                          <Link
+                            href={`/product/${item.product.slug}`}
+                            className="mt-2 w-fit"
+                          >
+                            <h2 className="font-serif text-base leading-snug text-[#542B31] transition hover:text-[#B89A65] sm:text-xl">
+                              {item.product.name}
+                            </h2>
+                          </Link>
 
-                          <p className="mt-2 text-xs text-[#292820] sm:text-sm">
+                          <p className="mt-2 text-xs text-[#292820]/75 sm:text-sm">
                             ₹{item.product.price.toLocaleString("en-IN")}
                           </p>
 
@@ -140,28 +155,39 @@ export default function CartPage() {
                           </div>
 
                           {isOutOfStock && (
-                            <p className="mt-2 text-[10px] text-[#542B31]">
-                              This product is unavailable. Please remove it.
+                            <p className="mt-2 max-w-xs text-[10px] leading-5 text-[#542B31]">
+                              Currently unavailable. Remove this item to
+                              continue.
                             </p>
                           )}
 
+                          {!isOutOfStock &&
+                            item.quantity > item.product.stock && (
+                              <p className="mt-2 text-[10px] leading-5 text-[#542B31]">
+                                Only {item.product.stock} available.
+                                Please adjust the quantity.
+                              </p>
+                            )}
+
                           <button
                             type="button"
-                            onClick={() => removeFromCart(item.product.id)}
-                            className="mt-3 w-fit text-[9px] tracking-widest text-[#542B31] underline underline-offset-4 sm:mt-4 sm:text-[10px]"
+                            onClick={() =>
+                              removeFromCart(item.product.id)
+                            }
+                            className="mt-3 w-fit text-[9px] tracking-[0.16em] text-[#542B31]/70 underline underline-offset-4 transition hover:text-[#B89A65] sm:mt-4 sm:text-[10px]"
                           >
                             REMOVE
                           </button>
                         </div>
                       </div>
 
-                      {/* Quantity Controls */}
-                      <div className="flex items-center gap-4">
-                        <span className="text-[9px] tracking-widest text-[#292820]/60 md:hidden">
+                      {/* Quantity */}
+                      <div className="flex items-center justify-between md:justify-start">
+                        <span className="text-[9px] tracking-[0.16em] text-[#292820]/55 md:hidden">
                           QUANTITY
                         </span>
 
-                        <div className="flex items-center border border-[#B89A65]/50">
+                        <div className="inline-flex h-10 items-center border border-[#B89A65]/50 bg-white/30">
                           <button
                             type="button"
                             aria-label={`Decrease quantity of ${item.product.name}`}
@@ -172,12 +198,12 @@ export default function CartPage() {
                               )
                             }
                             disabled={item.quantity <= 1}
-                            className="px-3 py-2 text-lg disabled:opacity-30"
+                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             −
                           </button>
 
-                          <span className="min-w-8 text-center text-sm">
+                          <span className="min-w-7 text-center text-xs tabular-nums text-[#292820]">
                             {item.quantity}
                           </span>
 
@@ -191,7 +217,7 @@ export default function CartPage() {
                               )
                             }
                             disabled={isOutOfStock || isMaxQuantity}
-                            className="px-3 py-2 text-lg disabled:cursor-not-allowed disabled:opacity-30"
+                            className="flex h-full w-9 items-center justify-center text-lg text-[#542B31] transition hover:bg-[#E9E1D5] disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             +
                           </button>
@@ -199,72 +225,107 @@ export default function CartPage() {
                       </div>
 
                       {/* Item Total */}
-                      <div className="text-xs text-[#292820] sm:text-sm">
-                        <span className="text-[9px] text-[#292820]/60 md:hidden">
-                          ITEM TOTAL:{" "}
+                      <div className="flex items-center justify-between md:justify-end">
+                        <span className="text-[9px] tracking-[0.16em] text-[#292820]/55 md:hidden">
+                          ITEM TOTAL
                         </span>
-                        ₹
-                        {(item.product.price * item.quantity).toLocaleString(
-                          "en-IN"
-                        )}
+
+                        <p className="text-sm font-medium tabular-nums text-[#542B31] sm:text-base">
+                          ₹
+                          {(
+                            item.product.price * item.quantity
+                          ).toLocaleString("en-IN")}
+                        </p>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
+              </div>
+
+              {/* Continue Shopping */}
+              <div className="mt-6 hidden md:block">
+                <Link
+                  href="/shop"
+                  className="inline-flex items-center gap-2 text-[9px] tracking-[0.18em] text-[#542B31] transition hover:text-[#B89A65]"
+                >
+                  <span>←</span>
+                  CONTINUE EXPLORING
+                </Link>
               </div>
             </div>
 
             {/* Order Summary */}
-            <aside className="h-fit border border-[#B89A65]/40 bg-white/40 p-5 sm:p-7 lg:sticky lg:top-8">
-              <h2 className="font-serif text-2xl text-[#542B31]">
+            <aside className="h-fit border border-[#B89A65]/40 bg-white/45 p-5 sm:p-7 lg:sticky lg:top-8">
+              <p className="text-[9px] tracking-[0.22em] text-[#B89A65]">
+                YOUR ORDER
+              </p>
+
+              <h2 className="mt-2 font-serif text-2xl text-[#542B31]">
                 Order Summary
               </h2>
 
-              <div className="mt-6 flex justify-between gap-3 text-xs text-[#292820]/70 sm:mt-7 sm:text-sm">
-                <span>Subtotal</span>
-                <span className="shrink-0">
-                  ₹{subtotal.toLocaleString("en-IN")}
-                </span>
+              <div className="mt-7 space-y-5">
+                <div className="flex justify-between gap-3 text-xs text-[#292820]/70 sm:text-sm">
+                  <span>Pieces ({cartCount})</span>
+                  <span className="shrink-0">
+                    ₹{subtotal.toLocaleString("en-IN")}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3 text-xs text-[#292820]/70 sm:text-sm">
+                  <span>Shipping</span>
+                  <span className="text-right text-[10px] sm:text-xs">
+                    Calculated at checkout
+                  </span>
+                </div>
               </div>
 
-              <div className="mt-4 flex justify-between gap-3 text-xs text-[#292820]/70 sm:mt-5 sm:text-sm">
-                <span>Shipping</span>
-                <span className="text-right text-[10px] sm:text-xs">
-                  Calculated at checkout
-                </span>
-              </div>
+              <div className="my-6 border-t border-[#B89A65]/40" />
 
-              <div className="my-5 border-t border-[#B89A65]/40 sm:my-6" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#542B31]">
+                    Estimated Total
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#292820]/50">
+                    Inclusive of listed product prices
+                  </p>
+                </div>
 
-              <div className="flex justify-between gap-3 text-sm font-medium text-[#542B31] sm:text-base">
-                <span>Estimated Total</span>
-                <span className="shrink-0">
+                <p className="shrink-0 text-base font-medium tabular-nums text-[#542B31] sm:text-lg">
                   ₹{subtotal.toLocaleString("en-IN")}
-                </span>
+                </p>
               </div>
 
               {hasStockIssue && (
-                <p className="mt-5 text-xs leading-6 text-[#542B31]">
-                  Please review the unavailable products in your bag before
-                  proceeding.
-                </p>
+                <div className="mt-5 border border-[#542B31]/20 bg-[#542B31]/5 p-3">
+                  <p className="text-[10px] leading-5 text-[#542B31]">
+                    Please review the unavailable or excess-quantity items
+                    in your bag before proceeding.
+                  </p>
+                </div>
               )}
 
               <button
                 type="button"
                 onClick={handleCheckout}
                 disabled={hasStockIssue}
-                className="mt-7 w-full bg-[#542B31] px-4 py-4 text-[10px] tracking-[0.2em] text-white transition hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40 sm:mt-8 sm:py-5 sm:text-xs"
+                className="mt-7 w-full bg-[#542B31] px-4 py-4 text-[9px] tracking-[0.2em] text-white transition duration-300 hover:bg-[#3D1E23] disabled:cursor-not-allowed disabled:bg-[#292820]/40 sm:py-[18px] sm:text-[10px]"
               >
-                PROCEED TO CHECKOUT →
+                PROCEED TO CHECKOUT <span className="ml-1">→</span>
               </button>
 
-              <div className="mt-5 flex justify-center">
-                <ShopNowButton
+              <p className="mt-4 text-center text-[9px] leading-5 text-[#292820]/50">
+                Your selections are waiting for you.
+              </p>
+
+              <div className="mt-5 border-t border-[#B89A65]/30 pt-5 md:hidden">
+                <Link
                   href="/shop"
-                  label="CONTINUE SHOPPING"
-                  className="w-full"
-                />
+                  className="block text-center text-[9px] tracking-[0.16em] text-[#542B31] transition hover:text-[#B89A65]"
+                >
+                  ← CONTINUE SHOPPING
+                </Link>
               </div>
             </aside>
           </div>

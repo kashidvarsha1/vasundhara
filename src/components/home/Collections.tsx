@@ -11,7 +11,8 @@ const collections = [
     category: "banarasi",
     subtitle: "The Royal Heritage",
     image:
-      "https://banarasisanskriti.com/assets/images/hero-banner.jpg",
+      "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797682140/banarasi_itc9fx.jpg",
+    position: "center",
     href: "/shop?category=banarasi",
   },
   {
@@ -19,7 +20,8 @@ const collections = [
     category: "paithani",
     subtitle: "A Maharashtrian Legacy",
     image:
-      "https://eliteweaves.co/cdn/shop/files/MOKSHA_CREAM_5.jpg?v=1770642150&width=1080",
+      "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797682137/paithani_htdfvx.jpg",
+    position: "center",
     href: "/shop?category=paithani",
   },
   {
@@ -27,7 +29,8 @@ const collections = [
     category: "organza",
     subtitle: "Grace in Every Layer",
     image:
-      "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=900&q=85",
+      "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797682156/organza_ihfbvd.jpg",
+    position: "center",
     href: "/shop?category=organza",
   },
   {
@@ -35,7 +38,8 @@ const collections = [
     category: "handloom",
     subtitle: "Woven by Tradition",
     image:
-      "https://thedoriastudio.com/cdn/shop/files/RajwadaPushp.png?v=1769871137&width=1066",
+      "https://res.cloudinary.com/dqeqsms55/image/upload/f_auto,q_auto,w_1200,c_limit/v1797682135/handloom_y0w7hn.jpg",
+    position: "center",
     href: "/shop?category=handloom",
   },
 ];
@@ -51,10 +55,10 @@ export default function Collections() {
 
   if (!isLoaded) {
     return (
-      <section className="bg-ivory px-5 py-12 md:px-10 md:py-16">
+      <section className="bg-ivory px-5 py-16 md:px-10 md:py-24">
         <div className="mx-auto max-w-[1440px]">
-          <p className="text-center text-xs tracking-widest text-charcoal/60">
-            LOADING COLLECTIONS...
+          <p className="text-center text-[10px] tracking-[0.3em] text-charcoal/50">
+            DISCOVERING OUR COLLECTIONS...
           </p>
         </div>
       </section>
@@ -62,32 +66,42 @@ export default function Collections() {
   }
 
   return (
-    <section className="bg-ivory px-5 py-12 md:px-10 md:py-16">
+    <section
+      id="collections"
+      className="bg-ivory px-5 py-16 md:px-10 md:py-24"
+    >
       <div className="mx-auto max-w-[1440px]">
-        <div className="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+        {/* Section Introduction */}
+        <div className="mb-10 flex flex-col justify-between gap-6 md:mb-14 md:flex-row md:items-end">
           <div>
-            <p className="mb-3 text-[10px] tracking-[0.3em] text-gold">
+            <p className="mb-4 text-[10px] tracking-[0.3em] text-gold">
               DISCOVER OUR WORLD
             </p>
 
-            <h2 className="font-serif text-5xl text-wine md:text-6xl">
-              Shop by Collection
+            <h2 className="font-serif text-4xl leading-tight text-wine sm:text-5xl md:text-6xl">
+              A World of
+              <br className="sm:hidden" /> Woven Stories.
             </h2>
           </div>
 
-          <p className="max-w-sm text-sm leading-7 text-charcoal/70">
-            Explore timeless drapes, where traditional craftsmanship
-            meets contemporary elegance.
-          </p>
+          <div className="max-w-md">
+            <p className="text-sm leading-7 text-charcoal/70 md:text-base">
+              Every weave carries a story. Explore collections shaped
+              by India's rich textile heritage and the artistry of
+              generations.
+            </p>
+          </div>
         </div>
 
+        {/* Collection Cards */}
         {availableCollections.length > 0 ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {availableCollections.map((collection) => (
-              <div
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+            {availableCollections.map((collection, index) => (
+              <article
                 key={collection.category}
-                className="group relative aspect-[3/4] overflow-hidden bg-sand"
+                className="group relative isolate aspect-[3/4] overflow-hidden bg-sand"
               >
+                {/* Collection Image */}
                 <Link
                   href={collection.href}
                   className="absolute inset-0"
@@ -96,21 +110,29 @@ export default function Collections() {
                   <div
                     role="img"
                     aria-label={`${collection.name} saree collection`}
-                    className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+                    className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 ease-out group-hover:scale-[1.06]"
                     style={{
                       backgroundImage: `url("${collection.image}")`,
+                      backgroundPosition: collection.position,
                     }}
                   />
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                  {/* Image Overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#17130f]/80 via-[#17130f]/15 to-transparent transition-opacity duration-500 group-hover:from-[#17130f]/90" />
+
+                  {/* Collection Number */}
+                  <span className="absolute right-5 top-5 text-[10px] tracking-[0.2em] text-white/80">
+                    0{index + 1}
+                  </span>
                 </Link>
 
-                <div className="pointer-events-none absolute bottom-0 left-0 z-10 w-full p-6 text-ivory">
-                  <p className="mb-2 text-[9px] tracking-[0.25em] text-white/80">
-                    {collection.subtitle}
+                {/* Collection Details */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 p-6 text-ivory md:p-7">
+                  <p className="mb-3 text-[9px] tracking-[0.25em] text-white/75 transition-transform duration-500 group-hover:-translate-y-1">
+                    {collection.subtitle.toUpperCase()}
                   </p>
 
-                  <h3 className="font-serif text-3xl">
+                  <h3 className="font-serif text-3xl leading-tight md:text-4xl">
                     {collection.name}
                   </h3>
 
@@ -118,7 +140,7 @@ export default function Collections() {
                     <ShopNowButton href={collection.href} />
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         ) : (

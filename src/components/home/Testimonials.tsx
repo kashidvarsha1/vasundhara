@@ -24,44 +24,44 @@ const testimonials = [
 
 export default function Testimonials() {
   return (
-    <section className="bg-[#542B31] px-5 py-16 text-[#F7F2E9] md:px-10 md:py-24">
+    <section className="bg-[#542B31] px-5 py-14 text-[#F7F2E9] sm:py-16 md:px-10 md:py-24">
       <div className="mx-auto max-w-[1440px]">
 
         {/* Section Heading */}
-        <div className="mb-12 text-center">
-          <p className="mb-3 text-[10px] tracking-[0.3em] text-[#B89A65]">
+        <div className="mb-9 text-center sm:mb-12">
+          <p className="mb-3 text-[9px] tracking-[0.28em] text-[#B89A65] sm:text-[10px] sm:tracking-[0.3em]">
             NOTES OF APPRECIATION
           </p>
 
-          <h2 className="font-serif text-5xl md:text-6xl">
+          <h2 className="font-serif text-[38px] leading-tight sm:text-5xl md:text-6xl">
             Words of Elegance
           </h2>
 
-          <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-[#F7F2E9]/70">
+          <p className="mx-auto mt-3 max-w-md text-[13px] leading-6 text-[#F7F2E9]/70 sm:mt-4 sm:text-sm sm:leading-7">
             A little love for the art of timeless dressing.
           </p>
 
-          <p className="mt-4 text-[9px] tracking-[0.18em] text-[#F7F2E9]/45">
+          <p className="mt-4 text-[8px] tracking-[0.16em] text-[#F7F2E9]/45 sm:text-[9px] sm:tracking-[0.18em]">
             FICTIONAL DEMO REVIEWS · PORTFOLIO PROJECT
           </p>
         </div>
 
         {/* Testimonials */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3 md:gap-6">
           {testimonials.map((item, index) => (
             <article
               key={item.name}
-              className="flex flex-col border border-[#B89A65]/35 p-7 transition-all duration-500 hover:-translate-y-1 hover:border-[#B89A65] hover:bg-[#FFFFFF]/[0.03] md:p-9"
+              className="group flex h-full flex-col border border-[#B89A65]/30 p-6 transition-all duration-500 hover:-translate-y-1 hover:border-[#B89A65]/80 hover:bg-white/[0.03] sm:p-7 md:p-8 lg:p-9"
             >
-              <p className="font-serif text-5xl leading-none text-[#B89A65]">
+              <p className="font-serif text-[48px] leading-[0.8] text-[#B89A65] transition-transform duration-500 group-hover:translate-y-[-2px]">
                 “
               </p>
 
-              <p className="mt-5 min-h-28 flex-1 text-sm leading-8 text-[#F7F2E9]/85">
+              <p className="mt-5 flex-1 font-serif text-[17px] leading-[1.8] text-[#F7F2E9]/90 sm:text-lg">
                 {item.quote}
               </p>
 
-              <div className="mt-8 border-t border-[#B89A65]/30 pt-5">
+              <div className="mt-7 border-t border-[#B89A65]/25 pt-5 sm:mt-8">
                 <p className="font-serif text-xl">
                   {item.name}
                 </p>
@@ -71,15 +71,17 @@ export default function Testimonials() {
                 </p>
               </div>
 
-              <p className="mt-5 text-[9px] tracking-widest text-[#F7F2E9]/40">
-                DEMO TESTIMONIAL {index + 1}
+              <p className="mt-5 text-[8px] tracking-[0.17em] text-[#F7F2E9]/35">
+                DEMO TESTIMONIAL {String(index + 1).padStart(2, "0")}
               </p>
             </article>
           ))}
         </div>
 
         {/* Customer Review Submission */}
-        <ShareExperience />
+        <div className="mt-12 border-t border-[#B89A65]/25 pt-10 sm:mt-16 sm:pt-14">
+          <ShareExperience />
+        </div>
 
       </div>
     </section>

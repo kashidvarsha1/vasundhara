@@ -10,25 +10,76 @@ import {
 } from "react";
 
 import type { Product } from "@/data/products";
-import { products as sampleProducts } from "@/data/products";
-import {
-  GUEST_EMAIL,
-} from "@/lib/supabase/admin";
 import { supabase } from "@/lib/supabase/client";
+
+type NewProduct = Omit<Product, "id">;
 
 type InventoryContextType = {
   products: Product[];
+  adminProducts: Product[];
   isLoaded: boolean;
   error: string | null;
-  updateStock: (productId: string, stock: number) => void;
-  addProduct: (product: Omit<Product, "id">) => void;
-  updateProduct: (product: Product) => void;
-  deleteProduct: (productId: string) => void;
+  updateStock: (productId: string, stock: number) => Promise<void>;
+  addProduct: (product: NewProduct) => Promise<void>;
+  updateProduct: (product: Product) => Promise<void>;
+  deleteProduct: (productId: string) => Promise<void>;
 };
 
 const InventoryContext = createContext<
   InventoryContextType | undefined
 >(undefined);
+
+function mapDatabaseProduct(item: any): Product {
+  const category = Array.isArray(item.categories)
+    ? item.categories[0]
+    : item.categories;
+
+  return {
+    id: item.id,
+    slug: item.slug,
+    name: item.name,
+    category: category?.slug ?? "",
+    categoryName: category?.name?.toUpperCase() ?? "",
+    price: Number(item.price),
+    stock: Number(item.stock),
+    lowStockThreshold: Number(item.low_stock_threshold),
+    image: item.image_url ?? "",
+    description: item.description ?? "",
+    fabric: item.fabric ?? "",
+    care: item.care ?? "",
+    isActive: item.is_active,
+  };
+}
+
+async function getCategoryId(categorySlug: string) {
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("slug", categorySlug)
+    .single();
+
+  if (error) {
+    throw new Error(`Unable to find product category: ${error.message}`);
+  }
+
+  return data.id;
+}
+
+function getProductPayload(product: Omit<Product, "id">) {
+  return {
+    name: product.name,
+    slug: product.slug,
+    price: product.price,
+    category_id: null as string | null,
+    stock: product.stock,
+    low_stock_threshold: product.lowStockThreshold,
+    image_url: product.image,
+    description: product.description,
+    fabric: product.fabric,
+    care: product.care,
+    is_active: product.isActive,
+  };
+}
 
 export function InventoryProvider({
   children,
@@ -36,28 +87,17 @@ export function InventoryProvider({
   children: ReactNode;
 }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [adminProducts, setAdminProducts] = useState<Product[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
-    async function loadProducts(email: string | null) {
-      if (!mounted) return;
-
+    async function loadProducts() {
       setIsLoaded(false);
       setError(null);
 
-      // Guest gets temporary sample data only.
-      if (email?.toLowerCase() === GUEST_EMAIL.toLowerCase()) {
-        setProducts(
-          sampleProducts.map((product) => ({ ...product }))
-        );
-        setIsLoaded(true);
-        return;
-      }
-
-      // Owner and public visitors load active products.
       try {
         const { data, error: fetchError } = await supabase
           .from("products")
@@ -72,44 +112,30 @@ export function InventoryProvider({
             description,
             fabric,
             care,
+            is_active,
             categories (
               name,
               slug
             )
           `)
-          .eq("is_active", true)
           .order("created_at", { ascending: false });
 
         if (fetchError) throw fetchError;
 
-        const mappedProducts: Product[] = (data ?? []).map(
-          (item) => {
-            const category = Array.isArray(item.categories)
-              ? item.categories[0]
-              : item.categories;
+        const mappedProducts = (data ?? []).map(mapDatabaseProduct);
 
-            return {
-              id: item.id,
-              slug: item.slug,
-              name: item.name,
-              category: category?.slug ?? "",
-              categoryName: category?.name?.toUpperCase() ?? "",
-              price: Number(item.price),
-              stock: item.stock,
-              lowStockThreshold: item.low_stock_threshold,
-              image: item.image_url,
-              description: item.description ?? "",
-              fabric: item.fabric ?? "",
-              care: item.care ?? "",
-            };
-          }
-        );
-
-        if (mounted) setProducts(mappedProducts);
+        if (mounted) {
+          setAdminProducts(mappedProducts);
+          setProducts(
+            mappedProducts.filter((product) => product.isActive)
+          );
+        }
       } catch (err) {
         console.error("Unable to fetch products:", err);
 
         if (mounted) {
+          setProducts([]);
+          setAdminProducts([]);
           setError(
             err instanceof Error
               ? err.message
@@ -117,59 +143,151 @@ export function InventoryProvider({
           );
         }
       } finally {
-        if (mounted) setIsLoaded(true);
+        if (mounted) {
+          setIsLoaded(true);
+        }
       }
     }
 
-    supabase.auth.getUser().then(({ data, error }) => {
-      if (error) {
-        console.error("Unable to identify current user:", error);
+    void loadProducts();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "INITIAL_SESSION") {
+        void loadProducts();
       }
-
-      void loadProducts(data.user?.email ?? null);
     });
-
-    const { data: authListener } =
-      supabase.auth.onAuthStateChange((_event, session) => {
-        void loadProducts(session?.user?.email ?? null);
-      });
 
     return () => {
       mounted = false;
-      authListener.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
   }, []);
 
-  function updateStock(productId: string, stock: number) {
-    if (!Number.isInteger(stock) || stock < 0) return;
+  async function updateStock(productId: string, stock: number) {
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new Error("Please enter a valid stock quantity.");
+    }
+
+    const { error } = await supabase
+      .from("products")
+      .update({ stock })
+      .eq("id", productId);
+
+    if (error) {
+      throw new Error(`Unable to update stock: ${error.message}`);
+    }
+
+    setAdminProducts((current) =>
+      current.map((product) =>
+        product.id === productId
+          ? { ...product, stock }
+          : product
+      )
+    );
 
     setProducts((current) =>
       current.map((product) =>
-        product.id === productId ? { ...product, stock } : product
+        product.id === productId
+          ? { ...product, stock }
+          : product
       )
     );
   }
 
-  function addProduct(product: Omit<Product, "id">) {
+  async function addProduct(product: NewProduct) {
+    const categoryId = await getCategoryId(product.category);
+    const payload = getProductPayload(product);
+
+    payload.category_id = categoryId;
+
+    const { data, error } = await supabase
+      .from("products")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error) {
+      throw new Error(`Unable to add product: ${error.message}`);
+    }
+
     const newProduct: Product = {
       ...product,
-      id: crypto.randomUUID(),
+      id: data.id,
     };
 
-    setProducts((current) => [...current, newProduct]);
+    setAdminProducts((current) => [newProduct, ...current]);
+
+    if (newProduct.isActive) {
+      setProducts((current) => [newProduct, ...current]);
+    }
   }
 
-  function updateProduct(updatedProduct: Product) {
-    setProducts((current) =>
+  async function updateProduct(updatedProduct: Product) {
+    const categoryId = await getCategoryId(updatedProduct.category);
+    const payload = getProductPayload(updatedProduct);
+
+    payload.category_id = categoryId;
+
+    const { error } = await supabase
+      .from("products")
+      .update(payload)
+      .eq("id", updatedProduct.id);
+
+    if (error) {
+      throw new Error(`Unable to update product: ${error.message}`);
+    }
+
+    setAdminProducts((current) =>
       current.map((product) =>
         product.id === updatedProduct.id
           ? updatedProduct
           : product
       )
     );
+
+    setProducts((current) => {
+      if (!updatedProduct.isActive) {
+        return current.filter(
+          (product) => product.id !== updatedProduct.id
+        );
+      }
+
+      const exists = current.some(
+        (product) => product.id === updatedProduct.id
+      );
+
+      if (exists) {
+        return current.map((product) =>
+          product.id === updatedProduct.id
+            ? updatedProduct
+            : product
+        );
+      }
+
+      return [updatedProduct, ...current];
+    });
   }
 
-  function deleteProduct(productId: string) {
+  async function deleteProduct(productId: string) {
+    const { error } = await supabase
+      .from("products")
+      .update({ is_active: false })
+      .eq("id", productId);
+
+    if (error) {
+      throw new Error(`Unable to deactivate product: ${error.message}`);
+    }
+
+    setAdminProducts((current) =>
+      current.map((product) =>
+        product.id === productId
+          ? { ...product, isActive: false }
+          : product
+      )
+    );
+
     setProducts((current) =>
       current.filter((product) => product.id !== productId)
     );
@@ -179,6 +297,7 @@ export function InventoryProvider({
     <InventoryContext.Provider
       value={{
         products,
+        adminProducts,
         isLoaded,
         error,
         updateStock,
